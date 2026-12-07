@@ -107,7 +107,7 @@ If nothing else is required for a given change, that is fine — this ADR is a s
 ## Open Questions
 
 - Should the constructor `seed` default be removed entirely (Alternative B) once all configs declare `seed`, or retained as a named sentinel? Deferred.
-- Should a lightweight CI grep enforce "no un-named domain literal in `model/`" (mechanising Law 2), analogous to the import-linter gap noted in ADR-002/C-09?
+- Should a lightweight CI grep enforce "no un-named domain literal in `model/`" (mechanising Law 2), analogous to the AST test that has enforced the pipeline-core import rule since 2026-12-07 (ADR-002/C-09, #205)?
 
 ---
 

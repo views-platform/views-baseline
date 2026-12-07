@@ -76,6 +76,8 @@ Written as explicit rules:
 
 ### The `PredictionFrame` Lazy Import Rule
 
+> **Amended 2026-12-07 (#205):** superseded. No module other than `manager/baseline_manager.py` imports `views_pipeline_core`, at any scope; `PredictionFrame` comes from `views_frames` (ADR-020). `tests/test_pipeline_core_boundary.py` enforces this. The lazy import below is history.
+
 > **Amended by ADR-020 (2026-06-24):** `PredictionFrame` now comes from the `views_frames` leaf
 > (re-exported by `views-pipeline-core` ≥3.0.0, #188), and all construction is **consolidated into
 > a single function-scoped import site** — `to_prediction_frames`, now in `model/frames/output.py`
@@ -138,7 +140,7 @@ The manager needs to instantiate models (via the catalog) and to dispatch on mod
 
 **Merge `model/` and `manager/` into a single package.** Would remove the need for inter-package import rules. Rejected because it conflates domain logic (model layer) with infrastructure (pipeline integration), making it harder to test, replace, or reuse either independently.
 
-**Enforce rules via a linting plugin (e.g., `import-linter`).** Would make the rules machine-checked. Not currently implemented; the rules are enforced by convention and code review. This is a known gap.
+**Enforce rules via a linting plugin (e.g., `import-linter`).** Would make the rules machine-checked. Not adopted as a dependency. The pipeline-core rule is enforced by a test instead (amended 2026-12-07, #205): `tests/test_pipeline_core_boundary.py` fails if any module other than `manager/baseline_manager.py` imports `views_pipeline_core`. The other rules are still enforced by convention and code review.
 
 ---
 
@@ -152,8 +154,8 @@ The manager needs to instantiate models (via the catalog) and to dispatch on mod
 
 **Negative:**
 - The lazy `PredictionFrame` import is non-obvious to readers unfamiliar with the pattern. It requires a comment to explain.
-- Dependency rules are currently enforced by convention only. A contributor could add a forbidden import without immediate mechanical feedback.
-- If `views-pipeline-core` ever restructures its `data.prediction_frame` module path, both `ConflictologyModel.predict()` and `MixtureBaseline.predict()` break simultaneously — the two deferred import sites must be updated together.
+- Dependency rules other than the pipeline-core rule are enforced by convention only. A contributor could add such a forbidden import without immediate mechanical feedback. (The pipeline-core rule is tested since 2026-12-07, #205.)
+- ~~If `views-pipeline-core` ever restructures its `data.prediction_frame` module path, both deferred import sites break.~~ No longer applies: `PredictionFrame` comes from `views_frames` (ADR-020), and no model imports pipeline-core (#205).
 
 ---
 
@@ -213,7 +215,7 @@ from views_baseline.model.catalog import BaselineModelCatalog
 
 - Any PR that adds an import to a `model/` file should be reviewed against the forbidden imports table.
 - The test suite implicitly validates the foundation-layer rule: if `model/` acquired a hard pipeline-core import, distributional model tests would fail in environments where pipeline-core is correctly installed but for the wrong reason (module-level import failure rather than `predict()` failure).
-- Consider adding an `import-linter` or `flake8-import-order` configuration in a future CI step to enforce these rules mechanically.
+- `tests/test_pipeline_core_boundary.py` (#205) enforces that only `manager/baseline_manager.py` imports `views_pipeline_core`, at any scope, under `TYPE_CHECKING` too.
 
 ---
 

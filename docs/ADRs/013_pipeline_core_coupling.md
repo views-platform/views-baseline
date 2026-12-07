@@ -18,6 +18,8 @@ views-baseline depends on views-pipeline-core for pipeline integration (model ma
 
 ## Decision
 
+> **Amended 2026-12-07 (#205): the rule is now stricter, and tested.** No module in `views_baseline/` other than `manager/baseline_manager.py` imports `views_pipeline_core`, at any scope: not at module level, not lazily inside a function, not under `TYPE_CHECKING`. Since ADR-020 the models get `PredictionFrame` from `views_frames`, so the lazy pipeline-core imports this ADR allowed no longer exist. `tests/test_pipeline_core_boundary.py` enforces the rule. Where the text below allows a lazy import in `model/`, it is superseded.
+
 **The coupling management strategy is: zero module-level imports from views-pipeline-core in `model/`, lazy imports for `PredictionFrame` in distributional `predict()` methods, and explicit module-level imports in `manager/` and `tests/`.**
 
 ### Coupling inventory
@@ -70,10 +72,10 @@ These are acceptable: `manager/` is the pipeline integration layer and is expect
 
 ### Rules
 
-1. **`model/` must have zero module-level imports from views-pipeline-core.** Any new import in `model/` that touches views-pipeline-core must use the lazy import pattern (import inside the function that needs it).
+1. **No module outside `manager/baseline_manager.py` imports views-pipeline-core, at any scope** (amended 2026-12-07, #205; was: zero module-level imports in `model/`, lazy imports allowed).
 2. **`manager/` may import freely from views-pipeline-core** at module level. This is the integration boundary.
 3. **Tests may import from views-pipeline-core** as needed, but should prefer lazy imports when testing model code to preserve the testability guarantee.
-4. **New lazy import sites must be documented** in this ADR's coupling inventory.
+4. ~~New lazy import sites must be documented~~ There are no lazy import sites; rule 1 forbids them (amended 2026-12-07, #205).
 
 ---
 
@@ -129,21 +131,7 @@ Define a `views_baseline.model.prediction.DistributionalOutput` class that wraps
 
 The coupling management strategy is already implemented. This ADR codifies it.
 
-To verify the zero-import rule for `model/`:
-
-```bash
-grep -r "from views_pipeline_core" views_baseline/model/ | grep -v "def predict"
-```
-
-This should return no results. Any match indicates a module-level import that violates the rule.
-
-To verify lazy imports are inside function bodies:
-
-```bash
-grep -n "from views_pipeline_core" views_baseline/model/baseline.py
-```
-
-Both results should be inside `predict()` methods (indented, after `def predict`).
+To verify the rule (amended 2026-12-07, #205), run `pytest tests/test_pipeline_core_boundary.py`. It runs in CI with the rest of the suite.
 
 ---
 
@@ -151,13 +139,13 @@ Both results should be inside `predict()` methods (indented, after `def predict`
 
 - The test suite implicitly validates the coupling strategy: if a module-level import is added to `model/`, tests that don't need views-pipeline-core will fail when run in isolation.
 - CI should run model tests (`test_baseline.py`, `test_catalog.py`, `test_protocol.py`) in an environment where views-pipeline-core is installed, but the zero-import rule means they *could* run without it (modulo distributional predict tests).
-- Failure mode: a contributor adds `from views_pipeline_core import X` at the top of `model/baseline.py`. This should be caught in code review by checking against this ADR.
+- Failure mode: a contributor adds `from views_pipeline_core import X` to any module other than the manager. Since 2026-12-07 (#205) `tests/test_pipeline_core_boundary.py` fails in CI, naming the module and line.
 
 ---
 
 ## Open Questions
 
-- Should a CI lint rule enforce the zero-import constraint for `model/`? A simple grep-based check would catch violations automatically.
+- ~~Should a CI lint rule enforce the zero-import constraint for `model/`?~~ Answered 2026-12-07 (#205): `tests/test_pipeline_core_boundary.py` enforces it for the whole package. Only `manager/baseline_manager.py` may import `views_pipeline_core`.
 - Should the version range for views-pipeline-core be documented here or only in `pyproject.toml`?
 - If views-pipeline-core splits into sub-packages, the coupling inventory will need restructuring.
 
