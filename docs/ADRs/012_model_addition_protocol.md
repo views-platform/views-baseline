@@ -42,8 +42,9 @@ several parts gets its own package, as `matryoshka/` does).
     entity → time → target RNG order (ADR-011) and fails on an empty entity set. A model that
     draws blocks of cells keeps that order itself.
 - Get the train/test boundary from `model/grid.py` (`train_test_boundary`).
-- Constructor: `targets`, `partition_dict`, `loa`, plus the model's own keys, with no defaults
-  for anything that changes the forecast; `seed` is required (ADR-021).
+- Constructor: `targets`, `partition_dict`, `loa`, plus the model's own keys. `seed` defaults to
+  `DEFAULT_SEED` from `model/defaults.py` for direct construction; the config path makes it
+  required, through the genome (Step 3) and a strict read in the catalog (Step 4) (ADR-021).
 - Never import `views_pipeline_core` (ADR-013; `tests/test_pipeline_core_boundary.py` fails).
 
 ### Step 2: Export it
@@ -71,15 +72,16 @@ parametric-family model also `family` and `transform` (ADR-022).
 
 - **Its own file**, `tests/test_<name>.py`: fit/predict behaviour, reproducibility under a seed,
   failure modes, and an anchor to an existing model where one exists.
-- **Lists that fail if the model is missing** (each is checked against
-  `BaselineModelCatalog.list_models()`):
+- **Lists checked against the catalog**, which fail if the model is missing:
   - `tests/test_protocol.py` (`_POINT_MODELS` / `_DISTRIBUTIONAL_MODELS`);
   - `tests/test_dual_input.py` (`_MODELS`, or `_LEFT_OUT` with a written reason);
-  - `tests/test_config_conformance.py` (a real merged config from views-models);
-  - `tests/test_reproducibility_gate.py` and `tests/test_baseline.py`
-    (`test_catalog_list_models`): the expected model sets.
-- **Automatic:** `tests/test_falsification_seed_wiring.py` reads the genome table, so a seeded
-  model is tested there by itself. If it needs a key the shared config lacks, add it to `_EXTRA`.
+  - `tests/test_config_conformance.py` (a real merged config from views-models).
+- **Hand-written expected sets**, which fail until you add the name: `tests/test_reproducibility_gate.py`
+  (`test_algorithm_genomes_covers_all_catalog_models`) and `tests/test_baseline.py`
+  (`test_catalog_list_models`).
+- **Automatic:** `tests/test_falsification_seed_wiring.py` finds every catalogued class that takes
+  a `seed`, and checks its genome, the catalog's forwarding and its draws. If the model needs a
+  key the shared config lacks, add it to `_EXTRA`.
 - `tests/test_catalog.py`: missing required keys raise `ValueError`.
 
 ### Step 6: Documentation
@@ -124,7 +126,7 @@ Define the model, its genome, and its factory in one file.
 ### Positive
 
 - New contributors have a clear, ordered checklist.
-- Partial registration is detectable: if a model is in `baseline.py` but not in `catalog.py`, the catalog tests will not cover it; if it is in the catalog but not in `test_protocol.py`, protocol coverage is missing.
+- Partial registration is detectable: since 2026-12-07 (#207) a catalogued model missing from the shared test lists fails the suite (Step 5).
 - The checklist makes code review more systematic — reviewers can verify each step.
 
 ### Negative
@@ -153,7 +155,7 @@ against the catalog (Step 5), not tracked by hand.
 
 ## Open Questions
 
-- Should there be a CI check that verifies all classes in `baseline.py` are registered in `catalog.py`? This would catch partial registration automatically.
+- ~~Should there be a CI check that verifies all classes in `baseline.py` are registered in `catalog.py`?~~ Answered 2026-12-07 (#207) from the other side: the shared test lists are checked against the catalog. A class that is exported but never catalogued is still not detected.
 - Should `MODEL_GENOMES` be co-located with the model classes (e.g., as a class attribute) rather than centralized in the catalog?
 
 ---

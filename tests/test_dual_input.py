@@ -81,6 +81,7 @@ def test_the_list_above_covers_every_catalogued_model():
     """A new model added to the catalog but not to _MODELS would have no DataFrame-vs-
     FeatureFrame check (#207). Leaving one out must be explicit, in _LEFT_OUT, with a reason."""
     catalogued = set(BaselineModelCatalog(config={}, partition_dict={}, loa="pgm").list_models())
+    assert _LEFT_OUT <= catalogued, f"_LEFT_OUT has non-catalogued: {_LEFT_OUT - catalogued}"
     assert set(_IDS) == catalogued - _LEFT_OUT, (
         f"only in catalog: {sorted(catalogued - _LEFT_OUT - set(_IDS))}; "
         f"only here: {sorted(set(_IDS) - catalogued)}"

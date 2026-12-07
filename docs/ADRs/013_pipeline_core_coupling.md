@@ -53,7 +53,7 @@ These are acceptable: `manager/` is the pipeline integration layer and is expect
 #### `tests/` — mixed
 
 - `tests/conftest.py` — imports `PredictionFrame` (assertion helper for PF output) and `ConfigurationManager`.
-- `tests/test_baseline.py` — exercises `predict()` for **all** models, so all now reach `PredictionFrame` via `build_prediction_frame` / distributional `predict()`. **This file now requires views-pipeline-core** (see the narrowed guarantee below).
+- `tests/test_baseline.py` — exercises `predict()` for **all** models. Their `predict()` reaches `views_frames`, not views-pipeline-core (ADR-020; updated 2026-12-07, #207).
 - `tests/test_baseline_manager.py` — module-level `ConfigurationManager` import (required to construct manager instances).
 - `tests/test_catalog.py` — no views-pipeline-core imports (catalog construction only; does not call `predict()`).
 - `tests/test_protocol.py` — no views-pipeline-core imports (`isinstance` protocol checks only).
@@ -69,7 +69,7 @@ These are acceptable: `manager/` is the pipeline integration layer and is expect
 
 ## Rationale
 
-- The `model/` zero-**module-level**-import rule keeps `model/` *importable* without views-pipeline-core. **Narrowed guarantee (ADR-010/ADR-017):** since all models now emit PredictionFrame, calling any model's `predict()` reaches pipeline-core. `tests/test_catalog.py` and `tests/test_protocol.py` (which only construct/inspect, never `predict()`) still run without pipeline-core; `tests/test_baseline.py` no longer does, because every model's `predict()` now builds a PredictionFrame. The original "run the whole model test suite without pipeline-core" property no longer holds — this is an accepted cost of unifying on PredictionFrame.
+- The `model/` zero-**module-level**-import rule keeps `model/` *importable* without views-pipeline-core. **Narrowed guarantee (ADR-010/ADR-017):** since all models now emit PredictionFrame, calling any model's `predict()` reached pipeline-core. (Since ADR-020 it reaches `views_frames` instead, and no model module imports pipeline-core at all; #205, #207.) `tests/test_catalog.py` and `tests/test_protocol.py` (which only construct/inspect, never `predict()`) still run without pipeline-core; `tests/test_baseline.py` no longer does, because every model's `predict()` now builds a PredictionFrame. The original "run the whole model test suite without pipeline-core" property no longer holds — this is an accepted cost of unifying on PredictionFrame.
 - Module-level imports in `manager/` are acceptable because the manager is inherently a views-pipeline-core adapter. Testing it requires views-pipeline-core anyway (via `ConfigurationManager`, `ForecastingModelManager`).
 - Lazy imports in `predict()` are a pragmatic compromise: distributional output requires `PredictionFrame`, but the import cost is paid only at prediction time, not at module load time.
 
@@ -103,7 +103,7 @@ Define a `views_baseline.model.prediction.DistributionalOutput` class that wraps
 
 ### Positive
 
-- `model/` remains *importable* without views-pipeline-core; catalog/protocol tests still run in isolation. (Model `predict()` tests now require pipeline-core — see the narrowed guarantee under Rationale.)
+- `model/` remains *importable* without views-pipeline-core; catalog/protocol tests still run in isolation. (Model `predict()` needs `views_frames`, not pipeline-core, since ADR-020; #207.)
 - The coupling inventory is explicit and auditable. New coupling is visible in code review.
 - Import-time failures in `manager/` are loud and immediate, which is the correct failure mode for integration code.
 

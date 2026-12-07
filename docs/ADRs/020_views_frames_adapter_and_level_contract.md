@@ -25,7 +25,7 @@ A decision is needed **now** because the suite cannot be green under the pipelin
 
 ## Decision
 
-**1. One construction seam.** All `PredictionFrame` construction is consolidated into a single function, `to_prediction_frames(...)`, in `model/helpers.py` (now `model/frames/output.py`, #207). It is the *only* place in the repository that imports and constructs `views_frames` types. Its shape:
+**1. One construction seam.** All `PredictionFrame` construction is consolidated into a single function, `to_prediction_frames(...)`, in `model/helpers.py` (now `model/frames/output.py`, #207). It is the *only* place in the repository that imports and constructs `views_frames` types. (2026-12-07, #207: still the only place that constructs `PredictionFrame`; other modules now import `views_frames` input types, such as `FeatureFrame` in `model/frames/input.py` and `SpatialLevel`.) Its shape:
 
 ```python
 def to_prediction_frames(

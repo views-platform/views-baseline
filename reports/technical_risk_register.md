@@ -38,9 +38,9 @@ isolation.
 | K3 — Seed / reproducibility | Seed not wired; determinism-only tests | C-10, C-24, C-25, C-29 | Resolved & merged (ADR-021, #31) |
 | K4 — PredictionFrame-as-sampled ecosystem | Platform treats PF as inherently distributional; point models don't fit | C-11, C-13, C-14, C-20, C-44 | **C-14 resolved downstream** — views-models' readiness contract now expects point models to omit `n_posterior_samples` (291 tests pass). C-11 lowered to T3 on its own likelihood note. C-13/C-20 remain, both external |
 | K5 — Input-boundary validation | Boundary doesn't validate index order / partition_dict / targets | C-05, C-06, C-07, C-42, C-48 | **Closed except one key.** C-05/C-06/C-07/C-42 all resolved: index validated at the boundary (`resolve_level`), partition dict validated (`train_test_boundary`), `regression_targets`+`level` declared and empty values rejected. Residual: `run_type` read past the gate (C-48) |
-| K6 — Cross-references are prose, not assertions | Nothing checks that a path cited by a doc, ADR or register entry still exists — so every rename silently invalidates the artifacts describing it | C-21, C-28, C-40 | C-21/C-28 resolved; **C-40 open — third recurrence.** `docs/validate_docs.sh` checks headers and links but never a cited source path. Renamed 2026-09-09: the old name ("docs lag code changes") named the artifact, not the decision, and hid that the register itself had the same drift |
+| K6 — Cross-references are prose, not assertions | Nothing checks that a path cited by a doc, ADR or register entry still exists — so every rename silently invalidates the artifacts describing it | C-21, C-28, C-40 | C-21/C-28 resolved; **C-40 resolved 2026-12-07 (#207) — but still no path check, so a fourth recurrence is possible.** `docs/validate_docs.sh` checks headers and links but never a cited source path. Renamed 2026-09-09: the old name ("docs lag code changes") named the artifact, not the decision, and hid that the register itself had the same drift |
 | K8 — Guards authored by the guarded | A guard is written by the author of the thing it guards, against that author's model of failure — so it encodes the same blind spot and cannot fire on it | C-44, C-50, C-52, C-53 | **Open, and newly named 2026-09-09.** Demonstrated three times in one day: the C-10 forwarding guard silently disarmed by a config-key rename; `CORE_GENOME` deletions surviving all 277 tests; conformance fixtures pinned to the same literal as the code they guard (C-50). `/falsify guard` exists for this and is not run routinely |
-| K7 — Distribution / packaging | Dependency declaration and installability | C-38, C-17, C-41, C-47 | C-17 superseded; **C-38 RESOLVED** — 1.0.2 published and a clean-room install verified, the first ever; C-41 re-scoped to T4 (scipy arrives transitively; the defect is the undeclared *direct* import); C-47 open — 3.12/3.13 unusable |
+| K7 — Distribution / packaging | Dependency declaration and installability | C-38, C-17, C-41, C-47 | C-17 superseded; **C-38 RESOLVED** — 1.0.2 published and a clean-room install verified, the first ever; C-41 resolved (scipy declared; closed 2026-12-07, #207); C-47 open — 3.12/3.13 unusable |
 
 ---
 
@@ -519,7 +519,7 @@ See also C-21 and C-28 (the two prior, now-resolved drift instances — this is 
 |-------|-------|
 | ID | C-51 |
 | Resolved | 2026-12-07 |
-| Resolution | The CI lint step runs `uvx ruff@0.15.0 check .`, and the dev group pins `ruff==0.15.0`, so CI and local lint use the same version (#207). A newer ruff is now a deliberate bump. |
+| Resolution | The CI lint step runs `uvx ruff@0.15.0 check .`, and the dev group pins `ruff==0.15.0`, so CI and local lint use the same version (#207). A newer ruff is now a deliberate bump. Note: ruff skips the git-tracked `.py` files under `reports/` because `.gitignore` lists `reports/`; they are research scripts and are not linted (83 errors there under 0.15.0, found by the #208 review). |
 | Tier | 4 |
 | Source | expert-review (2026-09-09, #94 review addendum) |
 | Trigger | When Astral stabilises or changes a rule in the selected `E`/`F`/`W`/`I` sets — every open PR goes red on code that passes locally under the dev-group ruff, with no repo change to bisect |
@@ -535,7 +535,7 @@ The lint job deliberately runs project-independently so it stays green when the 
 |-------|-------|
 | ID | C-41 |
 | Resolved | 2026-12-07 |
-| Resolution | scipy is declared in `pyproject.toml` (`scipy>=1.11,<2`), added with MatryoshkaConflictology's knob search (ADR-024); the comment there names `evaluation/closeness.py` too. Found still Open in the #207 debt pass; closed as already fixed. |
+| Resolution | scipy is declared in `pyproject.toml` (`scipy>=1.11,<2`), added with MatryoshkaConflictology's knob search (ADR-024); the comment there names `evaluation/closeness.py` too. Found still Open in the #207 debt pass; closed as already fixed. Its secondary defect, the `model/distributions/__init__.py` docstring claiming "numpy + scipy", is corrected to "numpy only" (#207). |
 | Tier | 4 |
 | Source | repo-assimilation (2026-09-09) |
 | Trigger | When `views-evaluation` (or anything else in the pipeline-core dependency tree) stops requiring `scipy` — this package imports it directly while declaring nothing, so the break arrives with no signal from our own metadata. **Not** on install: scipy is supplied transitively today via `views-baseline → views-pipeline-core → views-evaluation (scipy>=1.11,<2)`, verified at 1.15.1/1.17.1 in clean environments. |

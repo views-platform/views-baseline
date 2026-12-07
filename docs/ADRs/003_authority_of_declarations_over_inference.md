@@ -78,7 +78,7 @@ The boundary between training data and the forecast horizon is declared in `part
 ZeroModel(targets=targets, partition_dict=partition_dict, loa=loa)
 ```
 
-Every model reads `self.partition_dict["test"][0]` to find `test_start`. `fit()` methods slice training data as `df[... < test_start]`. `predict()` methods compute `prediction_start = test_start + sequence_number`.
+Every model reads `test_start` from `self.partition_dict["test"][0]`, through `train_test_boundary()` in `model/grid.py` (#207). `fit()` methods slice training data as `df[... < test_start]`. `predict()` methods compute `prediction_start = test_start + sequence_number`.
 
 No model infers the boundary from the data (e.g., by taking `df.index.get_level_values(time_idx).max()` and treating it as the last training step). This is deliberate: in a live pipeline, the full DataFrame passed to `fit()` may include data past the declared train end, and inferring from the index would silently use the wrong boundary.
 
@@ -152,11 +152,13 @@ The three sites where this principle is most concretely enacted:
 
 **Config genome validation** (`model/catalog.py`, `get_model()`)
 
-**Protocol discriminator attribute** (`model/models/distributional/*.py`, every distributional model's class body) (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`)
+**Protocol discriminator attribute** (`model/models/distributional/`, set in a class body or inherited, e.g. from `ConflictologyModel`) (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`)
 
-**Partition dict reading** (`model/grid.py`, `train_test_boundary()`, called by every `fit()` and `predict()`) (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`):
+**Partition dict reading** (`model/grid.py`, `train_test_boundary()`, called by every `fit()` and `predict()`) (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`). It validates the dict, then:
 ```python
-test_start = self.partition_dict["test"][0]
+test = partition_dict["test"]
+test_start = test[0]
+return test_start, test_start - 1
 ```
 
 **Entity-drop warning (current implementation)** (`model/grid.py`, `filter_entities()`) (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`):

@@ -52,7 +52,7 @@ These messages confirm that control flow reached the expected branch. They carry
 
 ### WARNING-level logging
 
-The following WARNING-level message is emitted by `helpers.filter_entities()` when entities present at `train_end` are absent from the fitted model state. All four models that perform entity filtering delegate to this shared helper:
+The following WARNING-level message is emitted by `filter_entities()` in `model/grid.py` (was `helpers.filter_entities()`; #207) when entities present at `train_end` are absent from the fitted model state. All four models that perform entity filtering delegate to this shared helper:
 
 - `"{model_name}: {n} entities dropped"` — emitted once per predict call if any entities are absent from the fitted state. `model_name` is passed by the calling model (`LocfModel`, `AverageModel`, `ConflictologyModel`, or `MixtureBaseline`).
 
