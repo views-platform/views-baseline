@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: uvx ruff check .
+      - run: uvx ruff@0.15.0 check .   # pinned (C-51, #207): an unpinned ruff release can red every PR; bump deliberately
 
   check:
     runs-on: ubuntu-latest

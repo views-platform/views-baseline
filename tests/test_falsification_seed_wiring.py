@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from views_baseline.infrastructure.reproducibility_gate import ReproducibilityGate
 from views_baseline.model.catalog import BaselineModelCatalog
 from views_baseline.model.defaults import DEFAULT_SEED
 
@@ -33,7 +34,18 @@ def _df():
     return pd.DataFrame({"y1": vals}, index=idx)
 
 
-def _catalog(seed):
+# Every catalogued model whose genome requires `seed` (ADR-021), read from the genome table so
+# that a new seeded model is tested here without anyone having to add it (#207).
+_SEEDED = [a for a, keys in ReproducibilityGate.Config.ALGORITHM_GENOMES.items() if "seed" in keys]
+
+# Keys one model needs that the shared config cannot give every model.
+_EXTRA = {
+    "ParametricConflictology": {"family": "nb", "transform": "none"},
+    "ParametricHurdleConflictology": {"family": "gamma", "transform": "none"},
+}
+
+
+def _catalog(seed, algo):
     cfg = {
         "regression_targets": ["y1"],
         "window_months": 6,
@@ -49,46 +61,32 @@ def _catalog(seed):
         "stability_refits": False,
         "dolls": ["cell", "near", "country", "map"],
         "seed": seed,
+        **_EXTRA.get(algo, {}),
     }
     return BaselineModelCatalog(config=cfg, partition_dict=_PARTITION, loa="pgm")
 
 
-@pytest.mark.parametrize(
-    "algo", [
-        "ConflictologyModel", "MixtureBaseline", "InterpolatedQuantileConflictology",
-        "KDEConflictology", "EmpiricalKDEMixtureConflictology", "RollingConflictology",
-        "PooledConflictology", "RollingPooledConflictology",
-        "NeighbourhoodConflictology", "RollingNeighbourhoodConflictology",
-        "MatryoshkaConflictology",
-    ]
-)
+@pytest.mark.parametrize("algo", _SEEDED)
 def test_catalog_forwards_seed(algo):
     """The catalog must forward config['seed'] to the model (ADR-011 §2)."""
-    model = _catalog(seed=7).get_model(algo)
+    model = _catalog(seed=7, algo=algo).get_model(algo)
     assert model.seed == 7, (
         f"{algo}: catalog did not forward config seed (model.seed={model.seed}); "
         f"config['seed'] is silently ignored (C-10)."
     )
 
 
-@pytest.mark.parametrize(
-    "algo", [
-        "ConflictologyModel", "MixtureBaseline", "InterpolatedQuantileConflictology",
-        "KDEConflictology", "EmpiricalKDEMixtureConflictology", "RollingConflictology",
-        "PooledConflictology", "RollingPooledConflictology",
-        "NeighbourhoodConflictology", "RollingNeighbourhoodConflictology",
-        # Not MatryoshkaConflictology: its fit needs 120 months of history and a country
-        # column, which _df() does not have; its seed-changes-output test is in
-        # test_matryoshka.py (test_same_seed_same_output_and_seed_matters).
-    ]
-)
+# Not MatryoshkaConflictology: its fit needs 120 months of history and a country column, which
+# _df() does not have; its seed-changes-output test is in test_matryoshka.py
+# (test_same_seed_same_output_and_seed_matters).
+@pytest.mark.parametrize("algo", [a for a in _SEEDED if a != "MatryoshkaConflictology"])
 def test_different_seed_produces_different_output(algo):
     """Different config seeds must produce different draws (ADR-011 §4, converse)."""
     df = _df()
-    m1 = _catalog(seed=123).get_model(algo)
+    m1 = _catalog(seed=123, algo=algo).get_model(algo)
     m1.fit(df)
     o1 = m1.predict(df=df, sequence_number=0, output_length=3)["y1"].values
-    m2 = _catalog(seed=456).get_model(algo)
+    m2 = _catalog(seed=456, algo=algo).get_model(algo)
     m2.fit(df)
     o2 = m2.predict(df=df, sequence_number=0, output_length=3)["y1"].values
     assert not np.array_equal(o1, o2), (
@@ -97,15 +95,7 @@ def test_different_seed_produces_different_output(algo):
     )
 
 
-@pytest.mark.parametrize(
-    "algo", [
-        "ConflictologyModel", "MixtureBaseline", "InterpolatedQuantileConflictology",
-        "KDEConflictology", "EmpiricalKDEMixtureConflictology", "RollingConflictology",
-        "PooledConflictology", "RollingPooledConflictology",
-        "NeighbourhoodConflictology", "RollingNeighbourhoodConflictology",
-        "MatryoshkaConflictology",
-    ]
-)
+@pytest.mark.parametrize("algo", _SEEDED)
 def test_catalog_requires_seed(algo):
     """ADR-021: the catalog must NOT silently default seed — a config without it fails loud."""
     cfg = {
@@ -116,6 +106,7 @@ def test_catalog_requires_seed(algo):
         "backtest_horizon": 6,
         "stability_refits": False,
         "dolls": ["cell", "near", "country", "map"],
+        **_EXTRA.get(algo, {}),
     }
     cat = BaselineModelCatalog(config=cfg, partition_dict=_PARTITION, loa="pgm")
     with pytest.raises(ValueError, match="seed"):

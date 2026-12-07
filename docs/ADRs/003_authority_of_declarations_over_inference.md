@@ -152,14 +152,14 @@ The three sites where this principle is most concretely enacted:
 
 **Config genome validation** (`model/catalog.py`, `get_model()`)
 
-**Protocol discriminator attribute** (`model/baseline.py`, `ConflictologyModel` and `MixtureBaseline` class bodies)
+**Protocol discriminator attribute** (`model/models/distributional/*.py`, every distributional model's class body) (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`)
 
-**Partition dict reading** (`model/baseline.py`, every `fit()` and `predict()` method):
+**Partition dict reading** (`model/grid.py`, `train_test_boundary()`, called by every `fit()` and `predict()`) (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`):
 ```python
 test_start = self.partition_dict["test"][0]
 ```
 
-**Entity-drop warning (current implementation)** (`model/helpers.py`, `filter_entities()`):
+**Entity-drop warning (current implementation)** (`model/grid.py`, `filter_entities()`) (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`):
 ```python
 if len(filtered) < n_before:
     logger.warning(
@@ -194,7 +194,7 @@ This warning is emitted by the shared `filter_entities` helper, called from `Loc
 - ADR 001: Ontology of the Repository
 - ADR 002: Topology and Dependency Rules
 - `views_baseline/model/catalog.py` — `MODEL_GENOMES` and `get_model()`
-- `views_baseline/model/baseline.py` — `distributional` attribute, `partition_dict["test"][0]` usage, entity-drop warnings
+- `views_baseline/model/models/{point,distributional}/` — `distributional` attribute; `views_baseline/model/grid.py` — `train_test_boundary()` (`partition_dict["test"][0]`), entity-drop warnings (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`)
 - `views_baseline/model/protocol.py` — `DistributionalBaselineModel` protocol
 - `views_baseline/manager/baseline_manager.py` — `isinstance(model, DistributionalBaselineModel)` dispatch
 - `tests/test_catalog.py` — config validation tests

@@ -1,5 +1,6 @@
 import pytest
 
+from views_baseline.model.catalog import BaselineModelCatalog
 from views_baseline.model.models.distributional import (
     ConflictologyModel,
     EmpiricalKDEMixtureConflictology,
@@ -60,6 +61,16 @@ _DISTRIBUTIONAL_MODELS = [
 ]
 
 _ALL_MODELS = _POINT_MODELS + _DISTRIBUTIONAL_MODELS
+
+
+def test_the_lists_above_cover_every_catalogued_model():
+    """A new model added to the catalog but not to these lists would have no protocol check
+    (#207)."""
+    listed = {Model.__name__ for Model, _ in _ALL_MODELS}
+    catalogued = set(BaselineModelCatalog(config={}, partition_dict={}, loa="pgm").list_models())
+    assert listed == catalogued, (
+        f"only in catalog: {sorted(catalogued - listed)}; only here: {sorted(listed - catalogued)}"
+    )
 
 
 @pytest.mark.parametrize("Model,kwargs", _ALL_MODELS)

@@ -24,40 +24,28 @@ views-baseline depends on views-pipeline-core for pipeline integration (model ma
 
 ### Coupling inventory
 
-#### `model/` package — ZERO module-level imports
+#### Every module except the manager — no imports (updated 2026-12-07, #205, #207)
 
-- `model/baseline.py` — no module-level views-pipeline-core imports.
-- `model/catalog.py` — no module-level views-pipeline-core imports.
-- `model/protocol.py` — no module-level views-pipeline-core imports.
-- `model/helpers.py` — no module-level views-pipeline-core imports.
+No module in `views_baseline/` other than `manager/baseline_manager.py` imports
+`views_pipeline_core`. The models build their output with `views_frames` (`PredictionFrame`,
+`SpatioTemporalIndex`) at one seam, `to_prediction_frames` in `model/frames/output.py`
+(ADR-020). `tests/test_pipeline_core_boundary.py` enforces this.
 
-#### `model/` — 3 lazy `PredictionFrame` import sites (all inside function bodies)
+History: before ADR-020 there were three lazy `PredictionFrame` imports from
+views-pipeline-core inside `model/` (`ConflictologyModel.predict()`, `MixtureBaseline.predict()`
+and `build_prediction_frame()`, in the files `model/baseline.py` and `model/helpers.py` that the
+epic #47 reorg later split up).
 
-```python
-# model/baseline.py — ConflictologyModel.predict()
-from views_pipeline_core.data.prediction_frame import PredictionFrame
-
-# model/baseline.py — MixtureBaseline.predict()
-from views_pipeline_core.data.prediction_frame import PredictionFrame
-
-# model/helpers.py — build_prediction_frame()  (used by ALL point models since ADR-010/ADR-017)
-from views_pipeline_core.data.prediction_frame import PredictionFrame
-```
-
-These are the only points where `model/` touches views-pipeline-core. Since ADR-010/ADR-017 unified all models onto PredictionFrame output, the point models reach pipeline-core too — via `build_prediction_frame()` in `helpers.py`. All three sites are still lazy (inside function bodies), so `model/` remains importable without views-pipeline-core; the dependency is incurred only when `predict()` is actually called.
-
-> **Status update (ADR-020, 2026-06-24):** the three lazy sites are now **one**. All
-> `PredictionFrame` construction is consolidated into `to_prediction_frames` in
-> `model/helpers.py`, which lazy-imports the **`views_frames`** leaf (`PredictionFrame`,
-> `SpatioTemporalIndex`) — re-exported by views-pipeline-core ≥3.0.0 (#188). `model/` still
-> carries no module-level frame import; the single-site rule supersedes the three-site
-> description above, and `build_prediction_grid()` was deleted.
-
-#### `manager/baseline_manager.py` — 4 module-level imports
+#### `manager/baseline_manager.py` — module-level imports (updated 2026-12-07, #207)
 
 ```python
 from views_pipeline_core.files.utils import generate_model_file_name, read_dataframe
 from views_pipeline_core.managers.model import ForecastingModelManager, ModelPathManager
+from views_pipeline_core.modules.dataloaders.datafactory_contract import (
+    DATA_FORMAT_DATAFRAME,
+    DATA_FORMAT_FEATURE_FRAME,
+)
+from views_pipeline_core.modules.dataloaders.frame_cache import load_frame_cache
 ```
 
 These are acceptable: `manager/` is the pipeline integration layer and is expected to couple tightly to views-pipeline-core. It is not independently testable by design. The manager also depends on `_get_cached_data_path()` from the base class at runtime.
@@ -156,6 +144,7 @@ To verify the rule (amended 2026-12-07, #205), run `pytest tests/test_pipeline_c
 - ADR-002: Topology and Dependency Rules (import direction constraints)
 - ADR-005: Testing as Mandatory Critical Infrastructure (testability requirement)
 - ADR-010: PredictionFrame Adoption (lazy import motivation)
-- `views_baseline/model/baseline.py` — lazy import sites
+- `views_baseline/model/frames/output.py` — the one `views_frames` construction seam (ADR-020)
+- `tests/test_pipeline_core_boundary.py` — enforces the rule (#205)
 - `views_baseline/manager/baseline_manager.py` — module-level imports
 - `pyproject.toml` — views-pipeline-core version constraint

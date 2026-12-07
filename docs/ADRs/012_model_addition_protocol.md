@@ -18,63 +18,76 @@ This ADR serves as the authoritative checklist for adding a new model.
 
 ## Decision
 
+> **Rewritten 2026-12-07 (#207)** to the current layout. The original steps named
+> `model/baseline.py` and `model/helpers.py`, which the epic #47 reorg split up. The steps
+> below are the files the most recent addition (NeighbourhoodConflictology, #178/#183)
+> actually touched.
+
 **Adding a new baseline model requires changes to all of the following files, in order:**
 
 ### Step 1: Define the model class
 
-**File:** `views_baseline/model/baseline.py`
+**File:** `views_baseline/model/models/point/<name>.py` or
+`views_baseline/model/models/distributional/<name>.py` (one model per file; a model with
+several parts gets its own package, as `matryoshka/` does).
 
-- Define a class with `fit(self, df: pd.DataFrame)` and `predict(self, df: pd.DataFrame, sequence_number: int, output_length: int)` methods.
-- **All models return `dict[str, PredictionFrame]` from `predict()`** (ADR-010, ADR-017) — point models produce `y_pred` shape `(N, 1)`, distributional models `(N, n_samples)`.
-  - **Point models:** build the result with `build_prediction_frame()` from `model/helpers.py`. Do **not** use `build_prediction_grid()` — it is retained for reference but no longer used by any model.
-  - **Distributional models:** set `distributional = True` as a class attribute (semantic marker; no longer used for manager dispatch) and construct `PredictionFrame` objects directly.
-- `PredictionFrame` is lazy-imported inside the helper / `predict()` — never at module level (ADR-002, ADR-013). For point models this happens inside `build_prediction_frame()`.
-- **Call `require_entities(entity_ids, "<ModelName>")` before building output** — fail loud if no entities remain (ADR-008-style explicit failure; uniform across all seven models).
-- Accept `targets`, `partition_dict`, and `loa` as constructor parameters (universal). Accept model-specific parameters (e.g., `window_months`, `n_samples`, `seed`) as additional constructor parameters.
-- Follow the entity → time → target iteration order for any RNG-consuming loops (ADR-011).
+- `fit(self, df)` and `predict(self, df, sequence_number: int, output_length: int)`, where `df`
+  is a `pd.DataFrame` or a `FeatureFrame` (ADR-019). Read the input through
+  `model/frames/input.py` (`to_feature_frame`, `panel`, `to_level`).
+- `predict()` returns `dict[str, PredictionFrame]` (ADR-017): `(N, 1)` for point models,
+  `(N, n_samples)` for distributional ones.
+  - **Point models:** build it with `build_prediction_frame()` from `model/frames/output.py`.
+  - **Distributional models:** set `distributional = True` and build it with
+    `sample_prediction_grid(..., draw_cell)` from `model/frames/output.py`, which keeps the
+    entity → time → target RNG order (ADR-011) and fails on an empty entity set. A model that
+    draws blocks of cells keeps that order itself.
+- Get the train/test boundary from `model/grid.py` (`train_test_boundary`).
+- Constructor: `targets`, `partition_dict`, `loa`, plus the model's own keys, with no defaults
+  for anything that changes the forecast; `seed` is required (ADR-021).
+- Never import `views_pipeline_core` (ADR-013; `tests/test_pipeline_core_boundary.py` fails).
 
-### Step 2: Register in the catalog
+### Step 2: Export it
+
+**File:** `views_baseline/model/models/point/__init__.py` or
+`views_baseline/model/models/distributional/__init__.py`.
+
+### Step 3: Declare its required config keys
+
+**File:** `views_baseline/infrastructure/reproducibility_gate.py`,
+`ReproducibilityGate.Config.ALGORITHM_GENOMES` (the catalog's `MODEL_GENOMES` is the same
+object). List every key beyond `CORE_GENOME`. A stochastic model includes `seed`; a
+parametric-family model also `family` and `transform` (ADR-022).
+
+### Step 4: Register it in the catalog
 
 **File:** `views_baseline/model/catalog.py`
 
-1. Add an import for the new class at the top of the file.
-2. Add an entry to `MODEL_GENOMES` listing required config keys (beyond the `CORE_GENOME` keys, which now include `regression_targets` and `level`). For a **stochastic** model this MUST include `seed` — it is a required, audited genome key with no magic default (ADR-021). For a **parametric-family** model (ADR-022) it MUST also include `family` and `transform`; the constructor is responsible for failing loud on an unsupported family or an illegal `family×transform` combination.
-3. Add a factory method `_get_<model_name>()` that reads config and constructs the model.
-4. Add the model name → factory method mapping in `self.models` inside `__init__`.
+1. Import the class.
+2. Add a factory `_get_<name>()` that reads each config key with `self.config[...]`, no
+   defaults.
+3. Add the name → factory entry to `self.models` in `__init__`.
 
-### Step 3: Write model tests
+### Step 5: Tests
 
-**File:** `tests/test_baseline.py`
+- **Its own file**, `tests/test_<name>.py`: fit/predict behaviour, reproducibility under a seed,
+  failure modes, and an anchor to an existing model where one exists.
+- **Lists that fail if the model is missing** (each is checked against
+  `BaselineModelCatalog.list_models()`):
+  - `tests/test_protocol.py` (`_POINT_MODELS` / `_DISTRIBUTIONAL_MODELS`);
+  - `tests/test_dual_input.py` (`_MODELS`, or `_LEFT_OUT` with a written reason);
+  - `tests/test_config_conformance.py` (a real merged config from views-models);
+  - `tests/test_reproducibility_gate.py` and `tests/test_baseline.py`
+    (`test_catalog_list_models`): the expected model sets.
+- **Automatic:** `tests/test_falsification_seed_wiring.py` reads the genome table, so a seeded
+  model is tested there by itself. If it needs a key the shared config lacks, add it to `_EXTRA`.
+- `tests/test_catalog.py`: missing required keys raise `ValueError`.
 
-- Test `fit()` + `predict()` basic behaviour: return type is `dict[str, PredictionFrame]`, keys match targets, `y_pred` shape is `(N, 1)` for point models or `(N, n_samples)` for distributional.
-- If RNG-based: add a reproducibility test (call `predict()` twice, assert bitwise equality).
-- If the model drops entities: test the warning path, and test the empty-entity case raises a descriptive `ValueError` via `require_entities`.
+### Step 6: Documentation
 
-### Step 4: Add catalog tests
-
-**File:** `tests/test_catalog.py`
-
-- Add the model name to any parametrized catalog tests (e.g., `test_catalog_returns_correct_type`).
-- If the model requires specific config keys: add a test that missing keys raise `ValueError`.
-
-### Step 5: Add protocol tests
-
-**File:** `tests/test_protocol.py`
-
-- Add the model class to the parametrized `isinstance` check for `BaselineModel` (all models). Distributional models additionally satisfy `DistributionalBaselineModel` (the `distributional = True` marker) — though the manager no longer dispatches on it.
-
-### Step 6: Update documentation
-
-**File:** `README.md`
-
-- Add the model to the appropriate section (Point Forecast Models or Distributional Models).
-- Include constructor signature and a brief description.
-
-### Step 7: Update governance documents (if applicable)
-
-- **ADR-001** — Add the model to the ontology if it introduces a new category or changes membership.
-- **ADR-004** — Add the model to the stability classification (Stable or Evolving).
-- **docs/CICs/** — Write a Class Intent Contract if the model is non-trivial (ADR-006).
+- `docs/CICs/<Name>.md` (ADR-006) and its line in `docs/CICs/README.md`
+  (`docs/validate_docs.sh` checks that README entries resolve).
+- `README.md`: the model list.
+- ADR-001 (ontology) if it adds or changes a category; ADR-004 (stability class).
 
 ---
 
@@ -123,26 +136,18 @@ Define the model, its genome, and its factory in one file.
 
 ## Implementation Notes
 
-The current 7 models all follow this protocol:
-
-| Model | baseline.py | catalog.py | test_baseline.py | test_catalog.py | test_protocol.py | README.md |
-|---|---|---|---|---|---|---|
-| ZeroModel | yes | yes | yes | yes | yes | yes |
-| LocfModel | yes | yes | yes | yes | yes | yes |
-| AverageModel | yes | yes | yes | yes | yes | yes |
-| ConflictologyModel | yes | yes | yes | yes | yes | yes |
-| MixtureBaseline | yes | yes | yes | yes | yes | yes |
-| ParametricConflictology | yes | yes | yes (`test_parametric.py`) | yes | yes | yes |
-| ParametricHurdleConflictology | yes | yes | yes (`test_parametric.py`) | yes | yes | yes |
-
-No action is required beyond writing this ADR.
+The table that stood here (written for the original seven models and the file
+`model/baseline.py`) was removed on 2026-12-07 (#207). Which models exist is now checked by tests
+against the catalog (Step 5), not tracked by hand.
 
 ---
 
 ## Validation & Monitoring
 
-- The protocol tests in `test_protocol.py` parametrize over a list of model classes. If a new model is added to `baseline.py` but not to this list, it will lack protocol coverage. A future improvement could auto-discover model classes, but this is not currently implemented.
-- Code review should verify that PRs adding a new model touch all 6+ files listed above.
+- Since 2026-12-07 (#207) the shared test lists are checked against the catalog (Step 5), so a
+  model left out of one fails the suite. The genome table, the catalog and the conformance
+  fixtures were already cross-checked.
+- Code review should still verify that a PR adding a model touches every file in Steps 1–6.
 
 ---
 
@@ -161,6 +166,7 @@ No action is required beyond writing this ADR.
 - ADR-004: Rules for Evaluation and Stability (stability classification)
 - ADR-006: Intent Contracts for Non-Trivial Classes (CIC requirement)
 - ADR-011: RNG Determinism Contract (iteration order for distributional models)
-- `views_baseline/model/baseline.py` — model definitions
+- `views_baseline/model/models/{point,distributional}/` — model definitions
+- `views_baseline/infrastructure/reproducibility_gate.py` — `ALGORITHM_GENOMES`
 - `views_baseline/model/catalog.py` — catalog registration
 - `tests/test_baseline.py`, `tests/test_catalog.py`, `tests/test_protocol.py` — test suites

@@ -72,7 +72,7 @@ environments = ["sys_platform == 'linux'"]
 [dependency-groups]
 dev = [
     "pytest>=8.0",
-    "ruff>=0.8",
+    "ruff==0.15.0",  # same pin as the CI lint step (C-51, #207)
 ]
 
 [tool.hatch.build.targets.wheel]

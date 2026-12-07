@@ -6,8 +6,8 @@
 | Owner             | Project maintainers                  |
 | Last Updated      | 2026-12-07                           |
 | Total Concerns    | 54                                   |
-| Open Concerns     | 21                                   |
-| Resolved Concerns | 33 (incl. 1 withdrawn — C-27)         |
+| Open Concerns     | 18                                   |
+| Resolved Concerns | 36 (incl. 1 withdrawn — C-27)         |
 | Last Review       | 2026-09-09 (`review-rr` strategic)    |
 
 ---
@@ -213,56 +213,6 @@ See also C-44 (the private-API coupling that makes the trigger likely), C-09 (th
 
 ---
 
-### C-40: ADR source-path drift after the epic #47 reorg — eight ADRs cite deleted files, including the model-addition checklist
-
-| Field | Value |
-|-------|-------|
-| ID | C-40 |
-| Tier | 3 |
-| Source | repo-assimilation (2026-09-09) |
-| Trigger | When a contributor follows ADR-012 to add a new baseline model, or runs ADR-013's stated compliance command `grep -n "from views_pipeline_core" views_baseline/model/baseline.py` to verify the coupling contract — both target files deleted by the reorg, so the checklist misdirects and the verification cannot execute |
-| Location | `docs/ADRs/012_model_addition_protocol.md:25,29,164`; `docs/ADRs/013_pipeline_core_coupling.md:27,30,35,38,41,49,143,154,171`; `docs/ADRs/011_rng_determinism_contract.md:138,148,181`; `docs/ADRs/003_authority_of_declarations_over_inference.md:155,157,162,197`; `docs/ADRs/020_views_frames_adapter_and_level_contract.md:28,100`; `docs/ADRs/004_rules_for_evaluation_and_stability.md:175`; `docs/ADRs/018_predictionframe_use_in_views_baseline.md:29`; `docs/ADRs/021_zero_magic_and_explicit_defaults.md:89`; `docs/CICs/ConflictologyModel.md`, `docs/CICs/MixtureBaseline.md`; the missing check in `docs/validate_docs.sh` |
-
-The epic #47 reorg split `views_baseline/model/baseline.py` into `model/models/point/*.py` + `model/models/distributional/*.py` and `model/helpers.py` into `model/grid.py` + `model/frames/{input,output,pooling}.py`, but the ADR corpus was not swept. Eight ADRs and two CICs still give those paths as *current-state prescriptions*, not as history. Two sites are load-bearing rather than cosmetic: **ADR-012** is the authoritative model-addition checklist and its Step 1 reads `**File:** views_baseline/model/baseline.py`, also directing distributional models to "construct `PredictionFrame` objects directly" — the exact practice ADR-020's single-seam decision superseded; and **ADR-013** publishes a grep command against `model/baseline.py` as its compliance verification, so the coupling contract now has no working check. The drift is structurally invisible to the repo's own tooling: `docs/validate_docs.sh` validates header fields, template status, and cross-document links, but never that a **source path cited by a doc exists on disk**. Against a governance ratio of 3.3 lines of prose per line of source, a contributor's most likely first action is to trust the ADR over the tree.
-
-See also C-21 and C-28 (the two prior, now-resolved drift instances — this is the third recurrence, and the first to survive because no check was added when they were closed). Part of causal cluster **K6 — Governance-doc drift**.
-
----
-
-### C-41: `scipy` is an undeclared runtime dependency of the shipped `evaluation` module
-
-| Field | Value |
-|-------|-------|
-| ID | C-41 |
-| Tier | 4 |
-| Source | repo-assimilation (2026-09-09) |
-| Trigger | When `views-evaluation` (or anything else in the pipeline-core dependency tree) stops requiring `scipy` — this package imports it directly while declaring nothing, so the break arrives with no signal from our own metadata. **Not** on install: scipy is supplied transitively today via `views-baseline → views-pipeline-core → views-evaluation (scipy>=1.11,<2)`, verified at 1.15.1/1.17.1 in clean environments. |
-| Location | `views_baseline/evaluation/closeness.py:18` (`from scipy.stats import energy_distance, wasserstein_distance`, module level); `pyproject.toml:31-43` (declares only `numpy`, `views-frames`, `views-pipeline-core`); `views_baseline/model/distributions/__init__.py:11` (docstring claims "numpy + scipy only" for a numpy-only package) |
-
-`evaluation/closeness.py` imports scipy at module level and is packaged into the wheel (`[tool.hatch.build.targets.wheel] packages = ["views_baseline"]` ships all of `views_baseline/`), yet scipy appears in no dependency list. Neither declared dependency supplies it transitively: `views-pipeline-core` declares no scipy requirement, and `views-frames` declares `scipy>=1.11,<2` only under its **`docs` extra**, which a normal install does not pull. The module is not incidental — it is the closeness harness that operationalises ADR-022's "indistinguishable from conflictology" verdict (C2ST / Wasserstein / energy distance) and backs `reports/closeness_experiment/FINDINGS.md`, so the first person to independently re-run the epic #33 evidence from a published wheel is the one who hits it. The failure is currently masked everywhere it would be noticed: the `views_pipeline` conda env has scipy installed, and CI never reaches the test step (C-38). A secondary inaccuracy compounds the confusion: `model/distributions/__init__.py` advertises a scipy dependency for a package whose families are implemented purely in numpy.
-
-See also C-17 (the same failure mode — an undeclared dependency working locally and only surfacing off the dev machine — previously registered for `views-frames` and resolved by declaring it). Part of causal cluster **K7 — Distribution / packaging**.
-
-> **TRIGGER CORRECTED (2026-09-09, #94 review).** The entry claimed the import "raises
-> `ModuleNotFoundError: scipy`" on a clean install because "views-pipeline-core declares no scipy
-> requirement". Directly true, and misleading: `views-baseline -> views-pipeline-core ->
-> views-evaluation` requires `scipy>=1.11,<2.0` (and `views-transformation-library`,
-> `scikit-learn` and `pyod` do too, all reached the same way), so **scipy is installed on any real
-> install of this package** — verified at 1.15.1 in the working env, and `tests/test_closeness.py`
-> passes on it. The stated failure cannot fire on the install path the trigger names, and the
-> "masked because CI never reaches the test step" clause is retired by #90.
->
-> The residual defect is real but different, and smaller: `evaluation/closeness.py` imports scipy
-> **directly** while declaring nothing, so the package depends on a transitive pin it does not
-> control. If views-evaluation drops scipy, this breaks with no signal from our own metadata. That
-> is dependency hygiene (PEP 508: declare what you import), not a live install failure — the tier
-> stays 3 but the trigger becomes "when views-evaluation or pipeline-core stops requiring scipy",
-> not "when anyone installs".
-
-> **Tier lowered to 4 (from 3) — 2026-09-09, `review-rr` strategic.** The stated trigger was falsified — scipy arrives transitively via views-evaluation — leaving declaration hygiene with a remote trigger. Recorded here rather than in the Tier cell: the schema specifies that cell as a bare integer, and prose in it is where retired entries have twice gone unnoticed (C-27).
-
----
-
 ### C-43: Point and distributional models derive their prediction grid from different sources and emit different row orders
 
 | Field | Value |
@@ -412,20 +362,6 @@ What the decision costs, stated plainly so a future reader can re-weigh it: the 
 
 ---
 
-### C-51: the lint gate resolves an unpinned `ruff`, so an upstream release can red every open PR
-
-| Field | Value |
-|-------|-------|
-| ID | C-51 |
-| Tier | 4 |
-| Source | expert-review (2026-09-09, #94 review addendum) |
-| Trigger | When Astral stabilises or changes a rule in the selected `E`/`F`/`W`/`I` sets — every open PR goes red on code that passes locally under the dev-group ruff, with no repo change to bisect |
-| Location | `.github/workflows/run_tests.yml` (`uvx ruff check .`, no version); `pyproject.toml` `[dependency-groups] dev` (`ruff>=0.8`, a floor with no ceiling) |
-
-The lint job deliberately runs project-independently so it stays green when the project cannot resolve — which was the right call while `check` was red, and is why it was the only signal for five weeks. The cost is that it pins nothing: `uvx ruff` takes whatever is newest at job time, which is also a different version than the dev group installs locally. This is the "gate red for a reason nobody re-diagnosed" class the workflow header now spends ten lines apologising for, one layer up. Low tier because the failure is loud, immediate, and fixed by a one-line pin. **Discharge:** pin `uvx ruff@<version>` in step with the dev group.
-
----
-
 ### C-52: the conformance fixture is keyed by algorithm, so broadening its coverage fails its own completeness test
 
 | Field | Value |
@@ -558,6 +494,76 @@ The obvious remedy — a test that reads views-models at test time — was rejec
 ---
 
 ## Resolved Concerns
+
+### C-40: ADR source-path drift after the epic #47 reorg — eight ADRs cite deleted files, including the model-addition checklist — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-40 |
+| Resolved | 2026-12-07 |
+| Resolution | #207: every current-state reference in ADRs 003, 004, 008, 011, 012, 013, 018, 020, 021 and 022 now names the post-reorg file; ADR-012's checklist is rewritten from the files the #178 addition actually touched; ADR-013's coupling inventory is replaced. Remaining old paths are marked as history (ADR-001's move map, ADR-011's original snippets, ADR-020's context). No CICs or README lines named a missing file (checked by script). Residual: no automatic check was added, so a future reorg can drift the docs again; that is how this recurred three times. |
+| Tier | 3 |
+| Source | repo-assimilation (2026-09-09) |
+| Trigger | When a contributor follows ADR-012 to add a new baseline model, or runs ADR-013's stated compliance command `grep -n "from views_pipeline_core" views_baseline/model/baseline.py` to verify the coupling contract — both target files deleted by the reorg, so the checklist misdirects and the verification cannot execute |
+| Location | `docs/ADRs/012_model_addition_protocol.md:25,29,164`; `docs/ADRs/013_pipeline_core_coupling.md:27,30,35,38,41,49,143,154,171`; `docs/ADRs/011_rng_determinism_contract.md:138,148,181`; `docs/ADRs/003_authority_of_declarations_over_inference.md:155,157,162,197`; `docs/ADRs/020_views_frames_adapter_and_level_contract.md:28,100`; `docs/ADRs/004_rules_for_evaluation_and_stability.md:175`; `docs/ADRs/018_predictionframe_use_in_views_baseline.md:29`; `docs/ADRs/021_zero_magic_and_explicit_defaults.md:89`; `docs/CICs/ConflictologyModel.md`, `docs/CICs/MixtureBaseline.md`; the missing check in `docs/validate_docs.sh` |
+
+The epic #47 reorg split `views_baseline/model/baseline.py` into `model/models/point/*.py` + `model/models/distributional/*.py` and `model/helpers.py` into `model/grid.py` + `model/frames/{input,output,pooling}.py`, but the ADR corpus was not swept. Eight ADRs and two CICs still give those paths as *current-state prescriptions*, not as history. Two sites are load-bearing rather than cosmetic: **ADR-012** is the authoritative model-addition checklist and its Step 1 reads `**File:** views_baseline/model/baseline.py`, also directing distributional models to "construct `PredictionFrame` objects directly" — the exact practice ADR-020's single-seam decision superseded; and **ADR-013** publishes a grep command against `model/baseline.py` as its compliance verification, so the coupling contract now has no working check. The drift is structurally invisible to the repo's own tooling: `docs/validate_docs.sh` validates header fields, template status, and cross-document links, but never that a **source path cited by a doc exists on disk**. Against a governance ratio of 3.3 lines of prose per line of source, a contributor's most likely first action is to trust the ADR over the tree.
+
+See also C-21 and C-28 (the two prior, now-resolved drift instances — this is the third recurrence, and the first to survive because no check was added when they were closed). Part of causal cluster **K6 — Governance-doc drift**.
+
+---
+
+### C-51: the lint gate resolves an unpinned `ruff`, so an upstream release can red every open PR — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-51 |
+| Resolved | 2026-12-07 |
+| Resolution | The CI lint step runs `uvx ruff@0.15.0 check .`, and the dev group pins `ruff==0.15.0`, so CI and local lint use the same version (#207). A newer ruff is now a deliberate bump. |
+| Tier | 4 |
+| Source | expert-review (2026-09-09, #94 review addendum) |
+| Trigger | When Astral stabilises or changes a rule in the selected `E`/`F`/`W`/`I` sets — every open PR goes red on code that passes locally under the dev-group ruff, with no repo change to bisect |
+| Location | `.github/workflows/run_tests.yml` (`uvx ruff check .`, no version); `pyproject.toml` `[dependency-groups] dev` (`ruff>=0.8`, a floor with no ceiling) |
+
+The lint job deliberately runs project-independently so it stays green when the project cannot resolve — which was the right call while `check` was red, and is why it was the only signal for five weeks. The cost is that it pins nothing: `uvx ruff` takes whatever is newest at job time, which is also a different version than the dev group installs locally. This is the "gate red for a reason nobody re-diagnosed" class the workflow header now spends ten lines apologising for, one layer up. Low tier because the failure is loud, immediate, and fixed by a one-line pin. **Discharge:** pin `uvx ruff@<version>` in step with the dev group.
+
+---
+
+### C-41: `scipy` is an undeclared runtime dependency of the shipped `evaluation` module — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-41 |
+| Resolved | 2026-12-07 |
+| Resolution | scipy is declared in `pyproject.toml` (`scipy>=1.11,<2`), added with MatryoshkaConflictology's knob search (ADR-024); the comment there names `evaluation/closeness.py` too. Found still Open in the #207 debt pass; closed as already fixed. |
+| Tier | 4 |
+| Source | repo-assimilation (2026-09-09) |
+| Trigger | When `views-evaluation` (or anything else in the pipeline-core dependency tree) stops requiring `scipy` — this package imports it directly while declaring nothing, so the break arrives with no signal from our own metadata. **Not** on install: scipy is supplied transitively today via `views-baseline → views-pipeline-core → views-evaluation (scipy>=1.11,<2)`, verified at 1.15.1/1.17.1 in clean environments. |
+| Location | `views_baseline/evaluation/closeness.py:18` (`from scipy.stats import energy_distance, wasserstein_distance`, module level); `pyproject.toml:31-43` (declares only `numpy`, `views-frames`, `views-pipeline-core`); `views_baseline/model/distributions/__init__.py:11` (docstring claims "numpy + scipy only" for a numpy-only package) |
+
+`evaluation/closeness.py` imports scipy at module level and is packaged into the wheel (`[tool.hatch.build.targets.wheel] packages = ["views_baseline"]` ships all of `views_baseline/`), yet scipy appears in no dependency list. Neither declared dependency supplies it transitively: `views-pipeline-core` declares no scipy requirement, and `views-frames` declares `scipy>=1.11,<2` only under its **`docs` extra**, which a normal install does not pull. The module is not incidental — it is the closeness harness that operationalises ADR-022's "indistinguishable from conflictology" verdict (C2ST / Wasserstein / energy distance) and backs `reports/closeness_experiment/FINDINGS.md`, so the first person to independently re-run the epic #33 evidence from a published wheel is the one who hits it. The failure is currently masked everywhere it would be noticed: the `views_pipeline` conda env has scipy installed, and CI never reaches the test step (C-38). A secondary inaccuracy compounds the confusion: `model/distributions/__init__.py` advertises a scipy dependency for a package whose families are implemented purely in numpy.
+
+See also C-17 (the same failure mode — an undeclared dependency working locally and only surfacing off the dev machine — previously registered for `views-frames` and resolved by declaring it). Part of causal cluster **K7 — Distribution / packaging**.
+
+> **TRIGGER CORRECTED (2026-09-09, #94 review).** The entry claimed the import "raises
+> `ModuleNotFoundError: scipy`" on a clean install because "views-pipeline-core declares no scipy
+> requirement". Directly true, and misleading: `views-baseline -> views-pipeline-core ->
+> views-evaluation` requires `scipy>=1.11,<2.0` (and `views-transformation-library`,
+> `scikit-learn` and `pyod` do too, all reached the same way), so **scipy is installed on any real
+> install of this package** — verified at 1.15.1 in the working env, and `tests/test_closeness.py`
+> passes on it. The stated failure cannot fire on the install path the trigger names, and the
+> "masked because CI never reaches the test step" clause is retired by #90.
+>
+> The residual defect is real but different, and smaller: `evaluation/closeness.py` imports scipy
+> **directly** while declaring nothing, so the package depends on a transitive pin it does not
+> control. If views-evaluation drops scipy, this breaks with no signal from our own metadata. That
+> is dependency hygiene (PEP 508: declare what you import), not a live install failure — the tier
+> stays 3 but the trigger becomes "when views-evaluation or pipeline-core stops requiring scipy",
+> not "when anyone installs".
+
+> **Tier lowered to 4 (from 3) — 2026-09-09, `review-rr` strategic.** The stated trigger was falsified — scipy arrives transitively via views-evaluation — leaving declaration hygiene with a remote trigger. Recorded here rather than in the Tier cell: the schema specifies that cell as a bare integer, and prose in it is where retired entries have twice gone unnoticed (C-27).
+
+---
 
 ### C-09: Dependency topology rules enforced by convention only — RESOLVED
 

@@ -181,7 +181,7 @@ No equivalent test exists for `ConflictologyModel`. This is a gap.
 - ADR 001: Ontology of the Repository (stability annotations)
 - ADR 002: Topology and Dependency Rules (manager coupling)
 - ADR 003: Authority of Declarations over Inference (entity-drop warnings, degenerate input gap)
-- `views_baseline/model/baseline.py` — RNG seeding in `ConflictologyModel.predict()` and `MixtureBaseline.predict()`
+- `views_baseline/model/frames/output.py` — RNG seeding in `sample_prediction_grid()`, shared by the distributional models (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`)
 - `tests/test_baseline.py` — `test_mixture_predict_reproducible`
 - `tests/test_baseline_manager.py` — manager test coverage and the distributional gap
 - `views-pipeline-core` — upstream source of `PredictionFrame`, `ForecastingModelManager`, and pipeline conventions

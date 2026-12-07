@@ -26,7 +26,7 @@ views-baseline produces forecasts that the VIEWS pipeline persists and ensembles
 
 Every baseline model returns `dict[str, PredictionFrame]` from `predict()` — one PredictionFrame per target.
 
-- **Point models** (`ZeroModel`, `LocfModel`, `AverageModel`): `y_pred` shape `(N, 1)` — one deterministic value per cell — built by `build_prediction_frame()` in `model/helpers.py`. `N = (units at train_end) × output_length`.
+- **Point models** (`ZeroModel`, `LocfModel`, `AverageModel`): `y_pred` shape `(N, 1)` — one deterministic value per cell — built by `build_prediction_frame()` in `model/frames/output.py` (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`). `N = (units at train_end) × output_length`.
 - **Distributional models** (`ConflictologyModel`, `MixtureBaseline`): `y_pred` shape `(N, n_samples)`, built inline in `predict()`.
 - **Identifiers:** every PredictionFrame carries `{"time", "unit"}` arrays of length `N`, in unit→time order (ADR-011).
 - **Manager:** `BaselineForecastingModelManager._generate_predictions` accumulates `dict[str, list[PredictionFrame]]` across sequence numbers — a single code path, no `isinstance` dispatch (ADR-012, ADR-017).
