@@ -4,10 +4,10 @@
 |-------------------|--------------------------------------|
 | Project           | views-baseline                       |
 | Owner             | Project maintainers                  |
-| Last Updated      | 2026-11-05                           |
+| Last Updated      | 2026-12-07                           |
 | Total Concerns    | 54                                   |
-| Open Concerns     | 22                                   |
-| Resolved Concerns | 32 (incl. 1 withdrawn — C-27)         |
+| Open Concerns     | 21                                   |
+| Resolved Concerns | 33 (incl. 1 withdrawn — C-27)         |
 | Last Review       | 2026-09-09 (`review-rr` strategic)    |
 
 ---
@@ -65,22 +65,6 @@ isolation.
 >
 > These entries stay **Open** until the change is committed/merged, at which point they move to
 > Resolved with dates (header counts updated then).
-
-### C-09: Dependency topology rules enforced by convention only
-
-| Field | Value |
-|-------|-------|
-| ID | C-09 |
-| Tier | 3 |
-| Source | repo-assimilation (2026-06-01) |
-| Trigger | When a contributor adds a module-level `from views_pipeline_core import ...` in any `model/` file — the foundation-layer testability guarantee (ADR-002, ADR-013) is silently broken with no CI feedback |
-| Location | `views_baseline/model/` (entire package — 4 source files) |
-
-ADR-002 and ADR-013 define strict dependency topology rules: `model/` must have zero module-level imports from views-pipeline-core. These rules are enforced only by code review. No `import-linter` config, ruff plugin, or CI grep check exists. ADR-013 explicitly notes this as a known gap and suggests a CI lint rule. A single forbidden import would break the foundation-layer testability guarantee — `test_baseline.py`, `test_catalog.py`, and `test_protocol.py` would fail in environments where pipeline-core is absent or broken, and the failure would be attributed to pipeline-core rather than the import violation.
-
-> **Partial mitigation (2026-07-31):** an AST guard now walks all `Import` nodes and fails CI on a runtime `import pandas` in the model layer (C-36 resolution, `tests/test_falsification_reorg_principles.py`) — concrete enforcement of one topology rule. The general “no module-level `views_pipeline_core` import in `model/`” rule remains convention-only (no import-linter). Kept Open.
-
----
 
 ### C-11: Ensemble manager incompatibility untracked in PredictionFrame migration plan
 
@@ -574,6 +558,24 @@ The obvious remedy — a test that reads views-models at test time — was rejec
 ---
 
 ## Resolved Concerns
+
+### C-09: Dependency topology rules enforced by convention only — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-09 |
+| Tier | 3 |
+| Resolved | 2026-12-07 |
+| Resolution | `tests/test_pipeline_core_boundary.py` (#205) parses every module in `views_baseline/` and fails if any module other than `manager/baseline_manager.py` imports `views_pipeline_core`: at module level, inside a function, under `TYPE_CHECKING`, or by name in a string (importlib). A planted import in `model/grid.py` was caught. Residual: the other ADR-002 topology rules (e.g. direction of imports inside `model/`) stay convention-only, apart from the pandas guard (C-36) and the acyclic-import test. |
+| Source | repo-assimilation (2026-06-01) |
+| Trigger | When a contributor adds a module-level `from views_pipeline_core import ...` in any `model/` file — the foundation-layer testability guarantee (ADR-002, ADR-013) is silently broken with no CI feedback |
+| Location | `views_baseline/model/` (entire package — 4 source files) |
+
+ADR-002 and ADR-013 define strict dependency topology rules: `model/` must have zero module-level imports from views-pipeline-core. These rules are enforced only by code review. No `import-linter` config, ruff plugin, or CI grep check exists. ADR-013 explicitly notes this as a known gap and suggests a CI lint rule. A single forbidden import would break the foundation-layer testability guarantee — `test_baseline.py`, `test_catalog.py`, and `test_protocol.py` would fail in environments where pipeline-core is absent or broken, and the failure would be attributed to pipeline-core rather than the import violation.
+
+> **Partial mitigation (2026-07-31):** an AST guard now walks all `Import` nodes and fails CI on a runtime `import pandas` in the model layer (C-36 resolution, `tests/test_falsification_reorg_principles.py`) — concrete enforcement of one topology rule. The general “no module-level `views_pipeline_core` import in `model/`” rule remains convention-only (no import-linter). Kept Open.
+
+---
 
 ### C-02: `_evaluate_sweep` method has no test coverage — RESOLVED
 

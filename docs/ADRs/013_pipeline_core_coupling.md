@@ -157,7 +157,7 @@ Both results should be inside `predict()` methods (indented, after `def predict`
 
 ## Open Questions
 
-- Should a CI lint rule enforce the zero-import constraint for `model/`? A simple grep-based check would catch violations automatically.
+- ~~Should a CI lint rule enforce the zero-import constraint for `model/`?~~ Answered 2026-12-07 (#205): `tests/test_pipeline_core_boundary.py` enforces it for the whole package. Only `manager/baseline_manager.py` may import `views_pipeline_core`.
 - Should the version range for views-pipeline-core be documented here or only in `pyproject.toml`?
 - If views-pipeline-core splits into sub-packages, the coupling inventory will need restructuring.
 
