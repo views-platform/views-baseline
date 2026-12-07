@@ -8,7 +8,7 @@ A **strategy registry** (ADR-022) split across three cohesive leaves:
 
 This package re-exports the stable public surface so importers depend on
 ``views_baseline.model.distributions`` and are insulated from the internal split.
-Pure package: numpy + scipy only; no pandas, no views-frames, no model imports.
+Pure package: numpy only; no pandas, no views-frames, no model imports.
 """
 
 from views_baseline.model.distributions.families import (

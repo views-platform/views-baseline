@@ -30,7 +30,7 @@ Both are `distributional = True`, return `dict[str, PredictionFrame]` `(N, n_sam
 ### 2. Decomplected core (shared, reused by both)
 
 - A **`window_pool()`** helper extracted from `ConflictologyModel` and shared, so the pool is **byte-identical** across all three — the precondition for a valid comparison.
-- A **distribution strategy registry** (`model/distributions.py`) keyed by family: `fit(values) -> params` (method-of-moments) and `sample(params, size, rng) -> ndarray`.
+- A **distribution strategy registry** (`model/distributions.py`; now the `model/distributions/` package, #207) keyed by family: `fit(values) -> params` (method-of-moments) and `sample(params, size, rng) -> ndarray`.
 - A **`TRANSFORMS`** registry: `none` and `log1p` as `(forward, inverse)` pairs (inverse = `expm1`).
 - An **input-adapter seam** that lifts the incoming pandas `DataFrame` to numpy + `SpatioTemporalIndex`/`resolve_level` **once**, confining pandas to that boundary.
 

@@ -26,15 +26,15 @@ views-baseline produces forecasts that the VIEWS pipeline persists and ensembles
 
 Every baseline model returns `dict[str, PredictionFrame]` from `predict()` — one PredictionFrame per target.
 
-- **Point models** (`ZeroModel`, `LocfModel`, `AverageModel`): `y_pred` shape `(N, 1)` — one deterministic value per cell — built by `build_prediction_frame()` in `model/helpers.py`. `N = (units at train_end) × output_length`.
-- **Distributional models** (`ConflictologyModel`, `MixtureBaseline`): `y_pred` shape `(N, n_samples)`, built inline in `predict()`.
+- **Point models** (`ZeroModel`, `LocfModel`, `AverageModel`): `y_pred` shape `(N, 1)` — one deterministic value per cell — built by `build_prediction_frame()` in `model/frames/output.py` (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`). `N = (units at train_end) × output_length`.
+- **Distributional models** (`ConflictologyModel`, `MixtureBaseline`): `y_pred` shape `(N, n_samples)`, built inline in `predict()` at the time; now through `sample_prediction_grid()` in `model/frames/output.py` (#207).
 - **Identifiers:** every PredictionFrame carries `{"time", "unit"}` arrays of length `N`, in unit→time order (ADR-011).
 - **Manager:** `BaselineForecastingModelManager._generate_predictions` accumulates `dict[str, list[PredictionFrame]]` across sequence numbers — a single code path, no `isinstance` dispatch (ADR-012, ADR-017).
 - **Config contract:** `prediction_format` is in `ReproducibilityGate.CORE_GENOME`; deployed baseline configs declare `prediction_format: "prediction_frame"` (+ `skip_predictions_delivery: True`).
 - **Empty-entity:** `require_entities()` fails loud with a descriptive `ValueError` rather than emitting an unusable empty/degenerate frame.
 - **Coupling:** `PredictionFrame` is lazy-imported at three sites (the two distributional `predict()` methods and `build_prediction_frame`); `model/` stays importable without pipeline-core, but model `predict()` now requires it (ADR-013).
 
-> **Status update (ADR-020, 2026-06-24):** the three lazy-import / construction sites are now **consolidated into one seam**, `to_prediction_frames` in `model/helpers.py`, and `PredictionFrame` is the `views_frames` leaf (pipeline-core ≥3.0.0, #188). `build_prediction_grid()` — previously "retained for reference, called by nothing" — has been **deleted** (it was the last vestige of the DataFrame output path).
+> **Status update (ADR-020, 2026-06-24):** the three lazy-import / construction sites are now **consolidated into one seam**, `to_prediction_frames` in `model/helpers.py` (now `model/frames/output.py`, #207), and `PredictionFrame` is the `views_frames` leaf (pipeline-core ≥3.0.0, #188). `build_prediction_grid()` — previously "retained for reference, called by nothing" — has been **deleted** (it was the last vestige of the DataFrame output path).
 
 There is **no DataFrame output path**.
 
