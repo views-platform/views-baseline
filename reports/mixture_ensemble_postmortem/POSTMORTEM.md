@@ -86,8 +86,8 @@ model (the reproducibility contract, ADR-011)". Every member uses seed 42, so:
 
 **Checked on the run's files** (views-models, 2026-12-01):
 - `eager_condor` is identical to `faint_condor`, and `gentle_condor` to `humble_condor`,
-  draw for draw, in 4,286 of 7,272 country-month rows. That is all 36 months for 119 of the
-  202 countries.
+  draw for draw, in 4,286 of 7,272 country-month rows. That includes all 36 months for
+  119 of the 202 countries (119 × 36 = 4,284; the other 2 rows are from other countries).
 - The grid-level pairs (`*_sparrow`) are identical for Canada and Poland.
 
 So the rare large draws come from half as many separate draws as the 1,024 suggest.

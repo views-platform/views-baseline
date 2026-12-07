@@ -209,7 +209,7 @@ See also C-29 (the golden tests that gate this), C-30 (their numpy-Generator cou
 
 **Tier rationale (impact vs. likelihood):** the outcome is a silent, unsignalled substitution of the data path — the pandas branch is byte-identical by design today, so the immediate numeric impact is nil, which keeps this off Tier 1. But it defeats a declared contract without any signal and its trigger is a routine upstream refactor, which is precisely Tier 2 structural fragility. Mitigation would be an explicit presence check plus a log line stating the resolved format.
 
-See also C-44 (the private-API coupling that makes the trigger likely), C-09 (the sibling "enforced by convention only" topology gap). Part of causal cluster **K1 — Frames boundary**.
+See also C-44 (the private-API coupling that makes the trigger likely), C-09 (the sibling "enforced by convention only" topology gap; resolved 2026-12-07 for the pipeline-core rule, #205). Part of causal cluster **K1 — Frames boundary**.
 
 ---
 
@@ -293,7 +293,7 @@ The manager is the single sanctioned coupling point to views-pipeline-core (ADR-
 
 > **Fifth member (2026-11-05, #120/#121).** The manager now also overrides `_evaluate_model_artifact_streaming(eval_type, artifact_name, origin_sink)`. Its failure mode differs from the four above: if pipeline-core renames the hook or changes its signature, nothing breaks. The override just stops being called, pipeline-core's default batch-then-emit shim runs instead, and land-scale evaluation OOMs again (C-54). The `test_streaming_*` tests call the override directly, so they stay green through such a rename. **Check on any pipeline-core release that touches `managers/model/model.py`:** `type(manager)._evaluate_model_artifact_streaming.__qualname__` must start with `BaselineForecastingModelManager`. The models session verified exactly this on the pods before the 2026-11-04 runs.
 
-See also C-39 (the specific silent-degradation instance this coupling enables), C-09 (topology rules enforced by convention only), C-13/C-14 (the other cross-repo contracts asserted only from this side). Part of causal cluster **K4 — PredictionFrame-as-sampled ecosystem**.
+See also C-39 (the specific silent-degradation instance this coupling enables), C-09 (topology rules enforced by convention only; resolved 2026-12-07 for the pipeline-core rule, #205), C-13/C-14 (the other cross-repo contracts asserted only from this side). Part of causal cluster **K4 — PredictionFrame-as-sampled ecosystem**.
 
 > **Instance confirmed (2026-09-09, epic #85).** This entry predicted that "the mock, not the
 > dependency, defines the contract." That is what happened, on a different surface than the four
@@ -566,14 +566,14 @@ The obvious remedy — a test that reads views-models at test time — was rejec
 | ID | C-09 |
 | Tier | 3 |
 | Resolved | 2026-12-07 |
-| Resolution | `tests/test_pipeline_core_boundary.py` (#205) parses every module in `views_baseline/` and fails if any module other than `manager/baseline_manager.py` imports `views_pipeline_core`: at module level, inside a function, under `TYPE_CHECKING`, or by name in a string (importlib). A planted import in `model/grid.py` was caught. Residual: the other ADR-002 topology rules (e.g. direction of imports inside `model/`) stay convention-only, apart from the pandas guard (C-36) and the acyclic-import test. |
+| Resolution | `tests/test_pipeline_core_boundary.py` (#205) parses every module in `views_baseline/` and fails if any module other than `manager/baseline_manager.py` imports `views_pipeline_core`: at module level, inside a function, under `TYPE_CHECKING`, or by name in a string (importlib); a second test imports every other module in a fresh interpreter with `views_pipeline_core` blocked, which also catches a module that imports the manager. Guard audit on PR #206: the mutations that survived the first version are caught. Not caught: a module name built at runtime inside a function body, or `exec`. Residual: the other ADR-002 topology rules (e.g. direction of imports inside `model/`) stay convention-only, apart from the pandas guard (C-36) and the acyclic-import test. |
 | Source | repo-assimilation (2026-06-01) |
 | Trigger | When a contributor adds a module-level `from views_pipeline_core import ...` in any `model/` file — the foundation-layer testability guarantee (ADR-002, ADR-013) is silently broken with no CI feedback |
 | Location | `views_baseline/model/` (entire package — 4 source files) |
 
-ADR-002 and ADR-013 define strict dependency topology rules: `model/` must have zero module-level imports from views-pipeline-core. These rules are enforced only by code review. No `import-linter` config, ruff plugin, or CI grep check exists. ADR-013 explicitly notes this as a known gap and suggests a CI lint rule. A single forbidden import would break the foundation-layer testability guarantee — `test_baseline.py`, `test_catalog.py`, and `test_protocol.py` would fail in environments where pipeline-core is absent or broken, and the failure would be attributed to pipeline-core rather than the import violation.
+(Original narrative, 2026-06-01; superseded by the resolution above.) ADR-002 and ADR-013 define strict dependency topology rules: `model/` must have zero module-level imports from views-pipeline-core. These rules are enforced only by code review. No `import-linter` config, ruff plugin, or CI grep check exists. ADR-013 explicitly notes this as a known gap and suggests a CI lint rule. A single forbidden import would break the foundation-layer testability guarantee — `test_baseline.py`, `test_catalog.py`, and `test_protocol.py` would fail in environments where pipeline-core is absent or broken, and the failure would be attributed to pipeline-core rather than the import violation.
 
-> **Partial mitigation (2026-07-31):** an AST guard now walks all `Import` nodes and fails CI on a runtime `import pandas` in the model layer (C-36 resolution, `tests/test_falsification_reorg_principles.py`) — concrete enforcement of one topology rule. The general “no module-level `views_pipeline_core` import in `model/`” rule remains convention-only (no import-linter). Kept Open.
+> **Partial mitigation (2026-07-31):** an AST guard now walks all `Import` nodes and fails CI on a runtime `import pandas` in the model layer (C-36 resolution, `tests/test_falsification_reorg_principles.py`) — concrete enforcement of one topology rule. The general “no module-level `views_pipeline_core` import in `model/`” rule remained convention-only (no import-linter). Kept Open then; resolved 2026-12-07 (#205).
 
 ---
 

@@ -76,6 +76,8 @@ Written as explicit rules:
 
 ### The `PredictionFrame` Lazy Import Rule
 
+> **Amended 2026-12-07 (#205):** superseded. No module other than `manager/baseline_manager.py` imports `views_pipeline_core`, at any scope; `PredictionFrame` comes from `views_frames` (ADR-020). `tests/test_pipeline_core_boundary.py` enforces this. The lazy import below is history.
+
 > **Amended by ADR-020 (2026-06-24):** `PredictionFrame` now comes from the `views_frames` leaf
 > (re-exported by `views-pipeline-core` ≥3.0.0, #188), and all construction is **consolidated into
 > a single function-scoped import site** — `to_prediction_frames`, now in `model/frames/output.py`
@@ -153,7 +155,7 @@ The manager needs to instantiate models (via the catalog) and to dispatch on mod
 **Negative:**
 - The lazy `PredictionFrame` import is non-obvious to readers unfamiliar with the pattern. It requires a comment to explain.
 - Dependency rules other than the pipeline-core rule are enforced by convention only. A contributor could add such a forbidden import without immediate mechanical feedback. (The pipeline-core rule is tested since 2026-12-07, #205.)
-- If `views-pipeline-core` ever restructures its `data.prediction_frame` module path, both `ConflictologyModel.predict()` and `MixtureBaseline.predict()` break simultaneously — the two deferred import sites must be updated together.
+- ~~If `views-pipeline-core` ever restructures its `data.prediction_frame` module path, both deferred import sites break.~~ No longer applies: `PredictionFrame` comes from `views_frames` (ADR-020), and no model imports pipeline-core (#205).
 
 ---
 
