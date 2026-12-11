@@ -69,8 +69,7 @@ All failures are loud and immediate. No silent fallbacks.
 
 ## Boundaries and Interactions
 
-- **Depends on:** `views_baseline.infrastructure.exceptions.MissingHyperparameterError`.
-- **Depends on:** `views_baseline.model.registry` (`GENOMES`). Importing the gate therefore imports every registered model class and its dependencies (numpy, scipy, views-frames) (ADR-025).
+- **Depends on:** `views_baseline.infrastructure.exceptions.MissingHyperparameterError` and `views_baseline.model.registry` (`GENOMES`). Importing the gate therefore imports every registered model class and their module-level dependencies, numpy and scipy (ADR-025); pandas and views-frames are imported lazily and are not loaded.
 - **Not imported by** `BaselineModelCatalog` since ADR-025; both read `model/registry.py`.
 - **Imported by:** `BaselineForecastingModelManager` (calls `audit_manifest()` in `_setup_model_and_data()`).
 - **Importable by:** `views-models` tests for static config validation.

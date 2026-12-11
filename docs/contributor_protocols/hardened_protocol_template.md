@@ -73,30 +73,25 @@ Do not "fix" this unilaterally. It is a documented known limitation, not an over
 
 ## 2. Config Validation
 
-### MODEL_GENOMES
+### Required config keys (`CONFIG_KEYS`, ADR-025)
 
-`MODEL_GENOMES` in `BaselineModelCatalog` is the authoritative declaration of required config
-keys per model:
-
-```python
-MODEL_GENOMES = {
-    "ZeroModel":          [],
-    "LocfModel":          [],
-    "AverageModel":       ["window_months"],
-    "ConflictologyModel": ["window_months", "n_samples"],
-    "MixtureBaseline":    ["window_months", "lambda_mix", "n_samples"],
-}
-```
+Each model class declares the config keys it requires, beyond `targets`, `partition_dict` and
+`loa`, as `CONFIG_KEYS: tuple[str, ...]` in its own class body. `model/registry.py` lists the
+classes; the catalog builds each one as
+`cls(targets=..., partition_dict=..., loa=..., **{k: config[k] for k in cls.CONFIG_KEYS})`, and
+the gate's `ALGORITHM_GENOMES` (also `BaselineModelCatalog.MODEL_GENOMES`) is derived from them.
 
 Rules:
-- All model-specific parameters **must** be listed in `MODEL_GENOMES`. The catalog does not
-  apply defaults — all values must be explicitly declared in `config_hyperparameters.py`.
-- Parameters (those with defaults) are **not** listed in `MODEL_GENOMES`. They are
-  accessed via `config.get(key, default)` in the factory method.
-- `partition_dict` is a universal input (all models require it) but is not listed in `MODEL_GENOMES`. (`regression_targets` WAS in this position and is no longer: it is declared in `CORE_GENOME` as of #85, after the gap this sentence described became a five-week outage — see ADR-009.)
+- `CONFIG_KEYS` equals the constructor's parameters beyond the universal three, defaulted or not
+  (`tests/test_model_config_keys.py`). The catalog applies no defaults: every key must be in
+  the config. A constructor default such as `seed=DEFAULT_SEED` serves direct construction only
+  (ADR-021).
+- Each key is stored on the instance under the same name (the catalog tests read it back).
+- `partition_dict` is a universal input, not a config key. (`regression_targets` is declared in
+  `CORE_GENOME` as of #85 — see ADR-009.)
 
-When adding a new model, update `MODEL_GENOMES` in the same commit as the constructor. A
-`MODEL_GENOMES` entry that does not match the constructor is a silent validation gap.
+When adding or changing a key, change the constructor, `CONFIG_KEYS` and `EXPECTED_GENOMES` in
+`tests/test_reproducibility_gate.py` in the same commit; the tests fail until all three agree.
 
 ### Value range validation
 
@@ -194,8 +189,8 @@ When adding a new model, use the appropriate checklist.
 - [ ] No `distributional` class attribute
 - [ ] Emits `logger.info` on `fit()` and `predict()`
 - [ ] Emits `logger.warning` if entities are dropped at predict time
-- [ ] Entry in `MODEL_GENOMES` (even if `[]`)
-- [ ] Factory method `_get_<name>_model()` in `BaselineModelCatalog`
+- [ ] `CONFIG_KEYS` in the class body (even if `()`), exported, and listed in `registry.MODELS` (ADR-025)
+- [ ] Its keys added to `EXPECTED_GENOMES` in `tests/test_reproducibility_gate.py`
 - [ ] Green team tests: shape, values, sequence_number, entity coverage
 - [ ] CIC in `docs/CICs/<ClassName>.md`
 - [ ] ADR-001 ontology updated

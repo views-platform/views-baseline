@@ -96,8 +96,8 @@ This is the outermost fail-loud boundary. It fires at the start of `_setup_model
 
 `get_model()` raises `ValueError` in two cases:
 
-1. The requested model name is not in `self.models` (unknown model): raises `ValueError` with the unknown name and the list of available names in the message.
-2. A required config key listed in `MODEL_GENOMES[model_name]` is absent from `self.config`: raises `ValueError` naming the missing keys.
+1. The requested model name is not in `registry.MODELS` (unknown model; `self.models` before ADR-025): raises `ValueError` with the unknown name and the list of available names in the message.
+2. A key in the model class's `CONFIG_KEYS` (`MODEL_GENOMES[model_name]` before ADR-025) is absent from `self.config`: raises `ValueError` naming the missing keys.
 
 This serves as defense-in-depth behind the gate. It fires at model construction time, before any data is loaded or any computation occurs.
 

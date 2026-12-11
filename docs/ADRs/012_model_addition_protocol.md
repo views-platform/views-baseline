@@ -43,7 +43,9 @@ several parts gets its own package, as `matryoshka/` does).
     entity → time → target RNG order (ADR-011) and fails on an empty entity set. A model that
     draws blocks of cells keeps that order itself.
 - Get the train/test boundary from `model/grid.py` (`train_test_boundary`).
-- Constructor: `targets`, `partition_dict`, `loa`, plus the model's own keys, by name.
+- Constructor: `targets`, `partition_dict`, `loa`, plus the model's own keys, by name. Store each
+  key on the instance under the same attribute name (`self.window_months = window_months`); the
+  catalog tests read it back.
 - **Declare `CONFIG_KEYS: tuple[str, ...]`** in the class body: exactly the constructor's
   parameters beyond `targets`, `partition_dict` and `loa` (ADR-025). A subclass declares its
   own; it does not inherit it. A stochastic model includes `seed` and defaults it to
@@ -69,11 +71,13 @@ several parts gets its own package, as `matryoshka/` does).
 - **A real config:** add the model's merged views-models config to `MERGED_CONFIGS` in
   `tests/test_config_conformance.py`. It fails until you do.
 - **A new config key** (one no model had before) also needs a valid value in `tests/conftest.py`
-  (`MODEL_TEST_CONFIG`, or `MODEL_TEST_EXTRA` if only this model takes it) and in the config of
-  `test_catalog_forwards_all_config_params` in `tests/test_catalog.py`. Both fail loudly, naming
-  the key.
-- **Automatic, no edit:** the protocol, DataFrame-vs-FeatureFrame, seed-wiring, config-key,
-  registry and catalog-forwarding tests read `registry.MODELS` and pick the model up. A model
+  (`MODEL_TEST_CONFIG`, or `MODEL_TEST_EXTRA` if only this model takes it), in the config of
+  `test_catalog_forwards_all_config_params` in `tests/test_catalog.py`, and in the config of
+  `test_the_catalog_builds_the_registered_class_with_its_config_keys` in `tests/test_registry.py`.
+  Each fails loudly, naming the key.
+- **Automatic, no edit** (when the model's keys already exist): the protocol,
+  DataFrame-vs-FeatureFrame, seed-wiring, config-key, registry and catalog-forwarding tests read
+  `registry.MODELS` and pick the model up. A model
   that cannot run on the small test frames may be left out of the DataFrame-vs-FeatureFrame
   test only through `_LEFT_OUT` in `tests/test_dual_input.py`, with the reason written there.
 
@@ -124,7 +128,7 @@ Define the model, its genome, and its factory in one file.
 
 ### Negative
 
-- 7 files must be touched for a new model. This is inherent complexity, not accidental — but it is a non-trivial onboarding cost.
+- Since ADR-025 a new model with existing keys touches its own file, its package `__init__`, one line in `model/registry.py`, two test fixtures (the pin and the conformance config), its own tests and its docs. A new config key adds three test-config values.
 - The checklist must be maintained. If a new file is added to the registration path (e.g., a validation schema), this ADR must be updated.
 
 ---
@@ -162,5 +166,6 @@ model without a per-model edit.
 - ADR-011: RNG Determinism Contract (iteration order for distributional models)
 - `views_baseline/model/models/{point,distributional}/` — model definitions
 - `views_baseline/infrastructure/reproducibility_gate.py` — `ALGORITHM_GENOMES`
-- `views_baseline/model/catalog.py` — catalog registration
+- `views_baseline/model/registry.py` — the one list of models (ADR-025)
+- `views_baseline/model/catalog.py` — builds a registered model from a config
 - `tests/test_baseline.py`, `tests/test_catalog.py`, `tests/test_protocol.py` — test suites

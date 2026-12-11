@@ -70,7 +70,7 @@ The seed arithmetic is considered part of the stable interface for these models 
 An ADR update (or a new ADR) is required when:
 
 1. **views-pipeline-core API changes** — any change to `ForecastingModelManager`, `ModelPathManager`, `read_dataframe`, `generate_model_file_name`, `_get_cached_data_path()`, or `PredictionFrame` that requires a code change in `manager/baseline_manager.py` or in the distributional `predict()` methods.
-2. **New model class additions** — a new class (in `model/models/`) requires its genome in `ReproducibilityGate.Config.ALGORITHM_GENOMES`, its catalog factory, the stability map in this ADR, and the ontology in ADR 001; ADR-012 has the full checklist (updated 2026-12-07, #207). If the new class introduces a new output type, it also requires updating ADR 003.
+2. **New model class additions** — a new class (in `model/models/`) requires `CONFIG_KEYS` on the class and a line in `model/registry.py` (ADR-025), the stability map in this ADR, and the ontology in ADR 001; ADR-012 has the full checklist (updated 2026-12-07, #207). If the new class introduces a new output type, it also requires updating ADR 003.
 3. **PredictionFrame schema changes** — changes to the `y_pred` shape convention, `identifiers` key names, or constructor signature in `views-pipeline-core.data.prediction_frame` affect both distributional models and any downstream consumer.
 4. **Protocol changes** — adding or removing attributes or methods from `BaselineModel` or `DistributionalBaselineModel`.
 5. **Stability reclassification** — promoting an evolving component to stable, or demoting a stable component to evolving.

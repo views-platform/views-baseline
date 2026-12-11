@@ -41,7 +41,7 @@ isolation.
 | K6 — Cross-references are prose, not assertions | Nothing checks that a path cited by a doc, ADR or register entry still exists — so every rename silently invalidates the artifacts describing it | C-21, C-28, C-40 | No open entries (C-40 resolved 2026-12-07, #207). **Root cause untouched:** still no path check, so a fourth recurrence is possible |
 | K8 — Guards authored by the guarded | A guard is written by the author of the thing it guards, against that author's model of failure — so it encodes the same blind spot and cannot fire on it | C-44, C-50, C-52, C-53 | Open. Confirmed again 2026-12-07: clean-context guard audits found 7 survivors in #206 and 5 in #208, all fixed. `/falsify guard` now runs on every PR in the maintainer's Claude sessions; nothing makes it routine for other contributors |
 | K7 — Distribution / packaging | Dependency declaration and installability | C-38, C-17, C-41, C-47 | Open: C-47 only (3.12/3.13 not installable; cause is viewser via pipeline-core) |
-| K9 — Deferral past its threshold | A deferral tied to a size threshold is not re-examined when the threshold is crossed | C-19, C-55 | **Closed 2026-12-11.** C-19 resolved by epic #209 (ADR-025) the week the review named it. C-55 (shared mutable genome dict, T4) is the residual |
+| K9 — Deferral past its threshold | A deferral tied to a size threshold is not re-examined when the threshold is crossed | C-19, C-55 | C-19 resolved 2026-12-11 by epic #209 (ADR-025), the week the review named it. C-55 open (T4): the shared mutable genome dict, the residual |
 
 ---
 

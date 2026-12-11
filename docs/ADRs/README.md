@@ -34,7 +34,7 @@ when the project maintainers agree.
 **When is an ADR required?** ADR-004 lists five trigger conditions:
 
 1. A `views-pipeline-core` API change that requires code changes in `manager/` or distributional `predict()`.
-2. Addition of a new model class (requires updating `MODEL_GENOMES`, the stability map, and ADR-001).
+2. Addition of a new model class (requires `CONFIG_KEYS` on the class and a line in `model/registry.py` per ADR-012/ADR-025, the stability map, and ADR-001).
 3. A `PredictionFrame` schema change upstream.
 4. A protocol change in `BaselineModel` or `DistributionalBaselineModel`.
 5. A stability reclassification of any component.

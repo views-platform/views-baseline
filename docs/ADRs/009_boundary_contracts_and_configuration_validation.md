@@ -26,6 +26,8 @@ Each module boundary is documented with an explicit contract. Where validation e
 
 **Location:** `BaselineModelCatalog.__init__()` and `BaselineModelCatalog.get_model()`
 
+> **Amended by ADR-025 (2026-12-11, epic #209).** The required keys are now each model class's `CONFIG_KEYS`, listed through `model/registry.py`; `MODEL_GENOMES` and the gate's `ALGORITHM_GENOMES` are derived from them, and the catalog looks models up in `registry.MODELS` (there is no `self.models`). The table below is the March 2026 shape; the current keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
+
 **What is validated:**
 
 `get_model(model_name)` checks two things before constructing a model:
@@ -61,7 +63,9 @@ All model-specific parameters are required and must be explicitly declared in th
 
 ## Boundary 2: Catalog → Model
 
-**Location:** `BaselineModelCatalog._get_*` factory methods
+**Location:** `BaselineModelCatalog._get_*` factory methods (until ADR-025)
+
+> **Amended by ADR-025 (2026-12-11, epic #209).** The 16 per-model factories are replaced by one construction, `cls(targets=..., partition_dict=..., loa=..., **{k: config[k] for k in cls.CONFIG_KEYS})`. That is a keyword pass-through, but not an open one: the keys are exactly the constructor's parameter names (`tests/test_model_config_keys.py`) and each value is checked to arrive unchanged (`tests/test_registry.py`, `test_catalog_forwards_all_config_params`). The explicit per-model mapping below is history.
 
 **What is validated:**
 

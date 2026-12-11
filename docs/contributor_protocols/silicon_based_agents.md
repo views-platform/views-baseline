@@ -135,13 +135,14 @@ signal that predictions are incomplete.
 
 ### Model catalog consistency
 
-`MODEL_GENOMES` in `BaselineModelCatalog` must be kept in sync with the actual required
-constructor parameters of each model. A model whose constructor requires `window_months`
-but whose `MODEL_GENOMES` entry is `[]` will fail at runtime, not at validation time.
+Each model class's `CONFIG_KEYS` must equal its constructor's parameters beyond `targets`,
+`partition_dict` and `loa` (ADR-025). The catalog builds every model from them and the gate's
+`ALGORITHM_GENOMES` is derived from them; `tests/test_model_config_keys.py` checks the match,
+and `EXPECTED_GENOMES` in `tests/test_reproducibility_gate.py` pins the keys.
 
 **Forbidden:**
-- Adding a required parameter to a model constructor without updating `MODEL_GENOMES`
-- Removing a key from `MODEL_GENOMES` without verifying the constructor no longer requires it
+- Adding a parameter to a model constructor without adding it to `CONFIG_KEYS` and `EXPECTED_GENOMES`
+- Adding a model list, dispatch table or per-model factory to `model/catalog.py` (the registry is the one list)
 
 ---
 
@@ -157,7 +158,7 @@ AI-generated changes without an explicit human decision recorded in an ADR or PR
    `(N, n_samples)`)
 4. Constructing a `PredictionFrame` anywhere other than the single seam `to_prediction_frames`
    (`model/frames/output.py`), or reintroducing the `identifiers=` constructor (ADR-020)
-5. Modifying the `MODEL_GENOMES` dict without a corresponding change to a model constructor
+5. Changing a model's `CONFIG_KEYS` without a corresponding change to its constructor and to `EXPECTED_GENOMES`
 6. Adding state-mutation side effects to `predict()` methods (predict must be side-effect-free
    beyond logging)
 7. Deriving the spatial `level` by inference alone instead of from the declared `loa` validated
@@ -172,7 +173,7 @@ The following categories of work are well-suited to AI assistance in this projec
 standard human review gate applied:
 
 - **Boilerplate-heavy tasks:** test fixtures, repetitive model variants, helper functions
-- **Consistency checks:** identifying mismatches between CICs and code, between `MODEL_GENOMES`
+- **Consistency checks:** identifying mismatches between CICs and code, between `CONFIG_KEYS`
   and constructor signatures, between ADR references and actual file paths
 - **Refactoring within a single class:** extracting a method, renaming a variable, improving
   a docstring — provided the change does not touch any of the sensitive areas above

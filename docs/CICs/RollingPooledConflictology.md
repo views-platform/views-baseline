@@ -78,6 +78,7 @@ second (#167; laptop timing, 2026-11-14).
   `frames.input.to_level`, `frames.output.sample_prediction_grid`.
 - **Instantiated by:** `BaselineModelCatalog.get_model("RollingPooledConflictology")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
 - **Config keys:** `CONFIG_KEYS = ("window_months", "n_samples", "seed", "pool_by")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["RollingPooledConflictology"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
+  The moving window is the class, not a key, so the existing `PooledConflictology` configs are unchanged.
 
 ---
 
