@@ -21,6 +21,8 @@ def _build(name):
 
 
 def test_every_registered_model_is_point_or_distributional():
+    # Sanity floors against an empty or mis-split registry; the exact set of models is pinned
+    # in test_reproducibility_gate.py (EXPECTED_GENOMES).
     assert len(_POINT) >= 3 and len(_DISTRIBUTIONAL) >= 13, (_POINT, _DISTRIBUTIONAL)
     assert len(_POINT) + len(_DISTRIBUTIONAL) == len(MODELS), "a model outside both packages"
 

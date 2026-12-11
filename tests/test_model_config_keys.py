@@ -4,6 +4,7 @@
 (beyond `targets`, `partition_dict` and `loa`); since #212 the gate's table is derived from it.
 The keys themselves are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 Checks here:
+- every class exported from `model.models` is in `registry.MODELS`, and the reverse;
 - it is declared in the class's own body, so a subclass cannot inherit a list that is
   wrong for it;
 - it equals the constructor's own parameters (other than the universal three), defaulted
@@ -23,10 +24,6 @@ _CLASSES = {cls.__name__: cls for cls in MODELS}
 _NAMES = list(_CLASSES)
 
 
-def _class(name):
-    return _CLASSES[name]
-
-
 def test_every_exported_model_class_is_registered():
     """A class exported from model.models but missing from registry.MODELS would be
     importable yet unreachable through the catalog (ADR-025, #213)."""
@@ -40,12 +37,12 @@ def test_every_exported_model_class_is_registered():
 
 
 def test_every_catalogued_model_is_checked():
-    assert len(_NAMES) >= 16, f"found only {_NAMES}: the catalog lookup is broken"
+    assert len(_NAMES) >= 16, f"found only {_NAMES}: registry.MODELS looks empty"
 
 
 @pytest.mark.parametrize("name", _NAMES)
 def test_config_keys_are_declared_on_the_class_itself(name):
-    cls = _class(name)
+    cls = _CLASSES[name]
     declared = "CONFIG_KEYS" in vars(cls)
     assert declared, f"{name} inherits CONFIG_KEYS; declare it in the class body (ADR-025)."
     assert isinstance(cls.CONFIG_KEYS, tuple), f"{name}: CONFIG_KEYS must be a tuple (immutable)."
@@ -53,7 +50,7 @@ def test_config_keys_are_declared_on_the_class_itself(name):
 
 @pytest.mark.parametrize("name", _NAMES)
 def test_config_keys_equal_the_constructor_parameters(name):
-    cls = _class(name)
+    cls = _CLASSES[name]
     params = set(inspect.signature(cls.__init__).parameters) - _UNIVERSAL
     keys = set(cls.CONFIG_KEYS)
     assert keys == params, (

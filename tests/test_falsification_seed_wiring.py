@@ -47,10 +47,16 @@ _SEEDED = [cls.__name__ for cls in MODELS
 _SEED = 7919  # a value no factory would plausibly hard-code
 
 
-
-
-def test_the_seeded_list_is_not_empty():
-    assert len(_SEEDED) >= 10, f"found only {_SEEDED}: the class lookup is broken"
+def test_every_distributional_model_is_seeded_and_no_point_model_is():
+    """Sampling models draw, so each takes a seed; point models do not. A model that stops
+    taking a seed would otherwise drop out of every test below without a word."""
+    distributional = {cls.__name__ for cls in MODELS
+                      if cls.__module__.startswith("views_baseline.model.models.distributional")}
+    assert distributional, "no distributional models found"
+    assert set(_SEEDED) == distributional, (
+        f"distributional but unseeded: {sorted(distributional - set(_SEEDED))}; "
+        f"seeded but not distributional: {sorted(set(_SEEDED) - distributional)}"
+    )
 
 
 @pytest.mark.parametrize("algo", _SEEDED)

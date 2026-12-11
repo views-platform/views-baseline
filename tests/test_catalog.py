@@ -231,6 +231,18 @@ def test_catalog_count_family_rejected_by_hurdle_via_catalog():
 # -----------------------------------------------------------------------
 
 
+# Per-model values for the forwarding test, distinct from the constructor defaults where the
+# family allows it; a count family allows only transform="none", which is also the default.
+_FORWARDING_EXTRA = {
+    "ParametricConflictology": {"family": "zinb", "transform": "none"},
+    "ParametricHurdleConflictology": {"family": "gumbel", "transform": "log1p"},
+}
+
+
+def test_the_forwarding_test_sees_every_registered_model():
+    assert len(MODELS) >= 16, f"found only {len(MODELS)} registered models"
+
+
 @pytest.mark.parametrize("cls", MODELS, ids=lambda c: c.__name__)
 def test_catalog_forwards_all_config_params(cls):
     """Every registered model (#213): each config-supplied constructor parameter arrives."""
@@ -240,7 +252,7 @@ def test_catalog_forwards_all_config_params(cls):
 
     # Distinct, non-default values for every possible constructor param.
     config = {
-        "regression_targets": ["y1"],
+        "regression_targets": ["y1", "y2"],
         "window_months": 7,
         "n_samples": 13,
         "lambda_mix": 0.3,
@@ -254,11 +266,7 @@ def test_catalog_forwards_all_config_params(cls):
         "backtest_horizon": 24,
         "stability_refits": True,
         "dolls": ["cell", "near", "map"],
-        # Distinct from the constructor defaults where the family allows it; a count family
-        # allows only transform="none", which is also the default.
-        **{"ParametricConflictology": {"family": "zinb", "transform": "none"},
-           "ParametricHurdleConflictology": {"family": "gumbel", "transform": "log1p"}}.get(
-            cls.__name__, {}),
+        **_FORWARDING_EXTRA.get(algo, {}),
     }
     partition_dict = {"test": (445, 492)}
     catalog = BaselineModelCatalog(config=config, partition_dict=partition_dict, loa="pgm")
@@ -273,8 +281,9 @@ def test_catalog_forwards_all_config_params(cls):
     config_key = {"targets": "regression_targets"}
     for pname in inspect.signature(cls.__init__).parameters:
         key = config_key.get(pname, pname)
-        if pname in injected or key not in config:
+        if pname in injected:
             continue
+        assert key in config, f"{algo}: test config has no value for '{key}'; add one above"
         assert getattr(model, pname) == config[key], (
             f"{algo}: constructor param '{pname}' was not forwarded from config key "
             f"'{key}' (got {getattr(model, pname)!r}, expected {config[key]!r}) — a "

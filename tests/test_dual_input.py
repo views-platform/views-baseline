@@ -19,7 +19,12 @@ pytest.importorskip("views_frames")
 _P = {"test": (493, 540)}
 _BASE = dict(targets=["y1", "y2"], partition_dict=_P, loa="pgm")
 
-_LEFT_OUT = {"MatryoshkaConflictology"}  # why: see the comment below _IDS
+# MatryoshkaConflictology is left out on purpose: it needs ten years of history and a grid with
+# countries, which the tiny frames here lack. It has its own DataFrame-vs-FeatureFrame test
+# (test_matryoshka.py), and it is the one exception to C-34: predict reads the target values,
+# because a forecast from origin train_end + k draws from the history up to that month (ADR-024).
+# test_matryoshka_predict_needs_its_target_columns pins the exception.
+_LEFT_OUT = {"MatryoshkaConflictology"}
 
 
 def _factory(name):
@@ -35,11 +40,6 @@ def _factory(name):
 _MODELS = [(cls.__name__, _factory(cls.__name__)) for cls in MODELS
            if cls.__name__ not in _LEFT_OUT]
 _IDS = [n for n, _ in _MODELS]
-# MatryoshkaConflictology is left out on purpose: it needs ten years of history and a grid with
-# countries, which the tiny frames here lack. It has its own DataFrame-vs-FeatureFrame test
-# (test_matryoshka.py), and it is the one exception to C-34: predict reads the target values,
-# because a forecast from origin train_end + k draws from the history up to that month (ADR-024).
-# test_matryoshka_predict_needs_its_target_columns pins the exception.
 
 
 def test_left_out_names_only_registered_models():
