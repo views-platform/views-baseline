@@ -76,8 +76,8 @@ second (#167; laptop timing, 2026-11-14).
 
 - **Depends on:** `PooledConflictology` (subclass; `_pools`), `frames.pooling.rolling_window_pools`,
   `frames.input.to_level`, `frames.output.sample_prediction_grid`.
-- **Instantiated by:** `BaselineModelCatalog._get_rolling_pooled_conflictology()`.
-- **Genome:** `["window_months", "n_samples", "seed", "pool_by"]`, the same as `PooledConflictology`'s.
+- **Instantiated by:** `BaselineModelCatalog.get_model("RollingPooledConflictology")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months", "n_samples", "seed", "pool_by")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["RollingPooledConflictology"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
   The moving window is the class, not a key, so the existing `PooledConflictology` configs are unchanged.
 
 ---
@@ -126,6 +126,7 @@ All in `tests/test_rolling_pooled_conflictology.py` unless noted. The input enco
 | `test_the_area_pool_is_its_cells_windows_in_ascending_cell_order` | The exact pool array, so a seed draws the same values. |
 | `test_a_nan_after_train_end_names_the_first_cell_its_months_and_the_cell_count`, `test_a_gap_earlier_in_the_window_raises`, `test_inherited_errors_and_warnings_name_this_model` | The errors name the first bad cell and this model. |
 | Shared lists in `test_protocol.py`, `test_dual_input.py`, `test_catalog.py`, `test_falsification_seed_wiring.py`, `test_reproducibility_gate.py` (incl. `test_rolling_pooled_conflictology_genome_is_exact`), `test_config_conformance.py`, `test_baseline.py` | Protocol, input types, catalog, seed wiring, exact genome, a derived conformance fixture. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

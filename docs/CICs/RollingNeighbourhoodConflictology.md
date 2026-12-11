@@ -64,8 +64,8 @@ targets up to `train_end + k`; pipeline-core passes the full data at every origi
 ## Boundaries and Interactions
 
 - **Depends on:** `NeighbourhoodConflictology` (subclass; `_windows`), `frames.pooling.rolling_window_pools`.
-- **Instantiated by:** `BaselineModelCatalog._get_rolling_neighbourhood_conflictology()`.
-- **Genome:** `["window_months", "n_samples", "seed", "radius"]`, the same as `NeighbourhoodConflictology`'s.
+- **Instantiated by:** `BaselineModelCatalog.get_model("RollingNeighbourhoodConflictology")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months", "n_samples", "seed", "radius")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["RollingNeighbourhoodConflictology"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 
 ---
 
@@ -102,6 +102,7 @@ In `tests/test_neighbourhood_conflictology.py`.
 | `test_rolling_a_gap_inside_the_window_raises_naming_the_model` | A missing row or NaN raises, only once inside the window. |
 | `test_rolling_negative_sequence_number_raises`, `test_rolling_forecasts_are_labelled_with_the_origins_months`, `test_rolling_the_disc_stays_as_fitted` | Bad origin; labels; a cell appearing after `train_end` is neither forecast nor pooled. |
 | `test_the_catalog_requires_radius_and_forwards_every_key`, and the shared lists | As `NeighbourhoodConflictology`. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

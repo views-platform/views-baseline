@@ -50,13 +50,16 @@ model/frames/pooling.py  (window_pool on a FeatureFrame; imports frames/input.pa
 model/frames/output.py   (construction seam; imports grid + spatial)
       |
       v
-model/models/point/{zero,locf,average}.py
-model/models/distributional/{conflictology,mixture,parametric,parametric_hurdle}.py
+model/models/point/*.py
+model/models/distributional/*.py  (and matryoshka/)
       |
       v
-model/catalog.py          model/protocol.py
-      |                          |
-      +----------+---------------+
+model/registry.py         (MODELS, GENOMES — the one list of models; ADR-025)
+      |                          \
+      v                           v
+model/catalog.py          infrastructure/reproducibility_gate.py      model/protocol.py
+      |                          |                                         |
+      +--------------------------+-----------------------------------------+
                  |
                  v
          manager/baseline_manager.py
@@ -70,11 +73,13 @@ Written as explicit rules:
 1. **Leaf utilities** — `model/spatial.py`, `model/grid.py`, `model/defaults.py`, and the `model/distributions/` package — import only `numpy`/`scipy`, the Python standard library, and (within `distributions/`) each other in the direction `transforms, families → registry`. No `pandas`. No imports from `model/models/`, `model/frames/`, `model/catalog.py`, `model/protocol.py`, or `manager/`.
 2. **`model/frames/input.py`** is the **single pandas reader** (`to_feature_frame`, the ADR-019 / DIP boundary). It imports `model/spatial.py`, `numpy`, and — **lazily, inside the functions** — `pandas` and the `views_frames` leaf. Nothing else in `model/` imports `pandas` at module scope (guarded by a falsification test). `model/frames/pooling.py` imports `frames/input.panel`; `model/frames/output.py` imports `model/grid.py`, `model/spatial.py`, and lazily the `views_frames` leaf. None of these import from `model/models/`, `model/catalog.py`, `model/protocol.py`, or `manager/`.
 3. **Model classes** (`model/models/point/*`, `model/models/distributional/*`) import from `model/frames/{input,output,pooling}`, `model/distributions`, `model/grid.py`, `model/spatial.py`, `model/defaults.py`, `numpy`, `scipy` (amended 2026-11-09, #147: `MatryoshkaConflictology` uses sparse matrices and `minimize`; scipy is already a dependency, loaded through `model/distributions`), and the standard library — **not `pandas`** (imported only under `TYPE_CHECKING` for the `pd.DataFrame | FeatureFrame` hint). They do not import from `model/catalog.py`, `model/protocol.py`, or `manager/`.
-4. **`model/catalog.py`** imports from the model sub-packages (`model/models/point`, `model/models/distributional`) and from `infrastructure/reproducibility_gate.py` (the genome source of truth). It does not import from `model/protocol.py` or `manager/`.
+4. **`model/registry.py`** imports the model sub-packages (`model/models/point`, `model/models/distributional`) and nothing else; it holds `MODELS`, the one list of models, and `GENOMES` (ADR-025, 2026-12-11). **`model/catalog.py`** imports only `model/registry.py`. **`infrastructure/reproducibility_gate.py`** imports `model/registry.py`: infrastructure depends on the model layer, never the reverse. Model classes import neither the registry nor `infrastructure/`, which keeps the graph acyclic. (Before ADR-025 the catalog imported the model sub-packages and the gate.)
 5. **`model/protocol.py`** imports `pandas` and the Python standard library only. It does not import from any other `model/` file or from `manager/`.
-6. **`manager/baseline_manager.py`** may import from `model/catalog.py`, `model/protocol.py`, and from `views-pipeline-core`. It does not import from the model classes or the leaf utilities directly.
+6. **`manager/baseline_manager.py`** may import from `model/catalog.py`, `model/protocol.py`, `infrastructure/reproducibility_gate.py` and `views-pipeline-core`. It does not import the leaf utilities; its one direct model import is `MatryoshkaConflictology`, for the fit-diagnostics file (#197).
 
 ### The `PredictionFrame` Lazy Import Rule
+
+> **Amended 2026-12-07 (#205):** superseded. No module other than `manager/baseline_manager.py` imports `views_pipeline_core`, at any scope; `PredictionFrame` comes from `views_frames` (ADR-020). `tests/test_pipeline_core_boundary.py` enforces this. The lazy import below is history.
 
 > **Amended by ADR-020 (2026-06-24):** `PredictionFrame` now comes from the `views_frames` leaf
 > (re-exported by `views-pipeline-core` ≥3.0.0, #188), and all construction is **consolidated into
@@ -138,7 +143,7 @@ The manager needs to instantiate models (via the catalog) and to dispatch on mod
 
 **Merge `model/` and `manager/` into a single package.** Would remove the need for inter-package import rules. Rejected because it conflates domain logic (model layer) with infrastructure (pipeline integration), making it harder to test, replace, or reuse either independently.
 
-**Enforce rules via a linting plugin (e.g., `import-linter`).** Would make the rules machine-checked. Not currently implemented; the rules are enforced by convention and code review. This is a known gap.
+**Enforce rules via a linting plugin (e.g., `import-linter`).** Would make the rules machine-checked. Not adopted as a dependency. The pipeline-core rule is enforced by a test instead (amended 2026-12-07, #205): `tests/test_pipeline_core_boundary.py` fails if any module other than `manager/baseline_manager.py` imports `views_pipeline_core`. The other rules are still enforced by convention and code review.
 
 ---
 
@@ -152,8 +157,8 @@ The manager needs to instantiate models (via the catalog) and to dispatch on mod
 
 **Negative:**
 - The lazy `PredictionFrame` import is non-obvious to readers unfamiliar with the pattern. It requires a comment to explain.
-- Dependency rules are currently enforced by convention only. A contributor could add a forbidden import without immediate mechanical feedback.
-- If `views-pipeline-core` ever restructures its `data.prediction_frame` module path, both `ConflictologyModel.predict()` and `MixtureBaseline.predict()` break simultaneously — the two deferred import sites must be updated together.
+- Dependency rules other than the pipeline-core rule are enforced by convention only. A contributor could add such a forbidden import without immediate mechanical feedback. (The pipeline-core rule is tested since 2026-12-07, #205.)
+- ~~If `views-pipeline-core` ever restructures its `data.prediction_frame` module path, both deferred import sites break.~~ No longer applies: `PredictionFrame` comes from `views_frames` (ADR-020), and no model imports pipeline-core (#205).
 
 ---
 
@@ -213,7 +218,7 @@ from views_baseline.model.catalog import BaselineModelCatalog
 
 - Any PR that adds an import to a `model/` file should be reviewed against the forbidden imports table.
 - The test suite implicitly validates the foundation-layer rule: if `model/` acquired a hard pipeline-core import, distributional model tests would fail in environments where pipeline-core is correctly installed but for the wrong reason (module-level import failure rather than `predict()` failure).
-- Consider adding an `import-linter` or `flake8-import-order` configuration in a future CI step to enforce these rules mechanically.
+- `tests/test_pipeline_core_boundary.py` (#205) enforces that only `manager/baseline_manager.py` imports `views_pipeline_core`, at any scope, under `TYPE_CHECKING` too.
 
 ---
 

@@ -1,81 +1,45 @@
 import pytest
+from conftest import model_test_config
 
-from views_baseline.model.models.distributional import (
-    ConflictologyModel,
-    EmpiricalKDEMixtureConflictology,
-    InterpolatedQuantileConflictology,
-    KDEConflictology,
-    MatryoshkaConflictology,
-    MixtureBaseline,
-    NeighbourhoodConflictology,
-    ParametricConflictology,
-    ParametricHurdleConflictology,
-    PooledConflictology,
-    RollingConflictology,
-    RollingNeighbourhoodConflictology,
-    RollingPooledConflictology,
-)
-from views_baseline.model.models.point import AverageModel, LocfModel, ZeroModel
+from views_baseline.model.catalog import BaselineModelCatalog
 from views_baseline.model.protocol import BaselineModel, DistributionalBaselineModel
+from views_baseline.model.registry import MODELS
 
-_PARTITION = {"test": (493, 540)}
-_BASE = {"targets": ["y"], "partition_dict": _PARTITION, "loa": "pg_id"}
-
-_POINT_MODELS = [
-    (ZeroModel, _BASE),
-    (LocfModel, _BASE),
-    (AverageModel, {**_BASE, "window_months": 3}),
-]
-
-_DISTRIBUTIONAL_MODELS = [
-    (ConflictologyModel, {**_BASE, "window_months": 3, "n_samples": 10}),
-    (MixtureBaseline, {**_BASE, "window_months": 3, "lambda_mix": 0.05, "n_samples": 10}),
-    (
-        ParametricConflictology,
-        {**_BASE, "window_months": 3, "n_samples": 10, "family": "nb", "transform": "none"},
-    ),
-    (
-        ParametricHurdleConflictology,
-        {**_BASE, "window_months": 3, "n_samples": 10, "family": "gumbel", "transform": "log1p"},
-    ),
-    (InterpolatedQuantileConflictology, {**_BASE, "window_months": 3, "n_samples": 10}),
-    (RollingConflictology, {**_BASE, "window_months": 3, "n_samples": 10}),
-    (PooledConflictology, {**_BASE, "window_months": 3, "n_samples": 10, "pool_by": "map"}),
-    (RollingPooledConflictology,
-     {**_BASE, "window_months": 3, "n_samples": 10, "pool_by": "map"}),
-    (NeighbourhoodConflictology, {**_BASE, "window_months": 3, "n_samples": 10, "radius": 1}),
-    (RollingNeighbourhoodConflictology,
-     {**_BASE, "window_months": 3, "n_samples": 10, "radius": 1}),
-    (
-        MatryoshkaConflictology,
-        {**_BASE, "n_samples": 10, "country_column": "c_id", "backtest_cutoffs": 1,
-         "backtest_horizon": 6, "stability_refits": False,
-         "dolls": ["cell", "near", "country", "map"]},
-    ),
-    (KDEConflictology, {**_BASE, "window_months": 3, "n_samples": 10, "bandwidth": "sj"}),
-    (
-        EmpiricalKDEMixtureConflictology,
-        {**_BASE, "window_months": 3, "n_samples": 10, "alpha": 0.5, "bandwidth": 1.0},
-    ),
-]
-
-_ALL_MODELS = _POINT_MODELS + _DISTRIBUTIONAL_MODELS
+# Every registered model (#213, ADR-025). Point and distributional are told apart by the
+# package the class lives in, not by its `distributional` attribute, which is what the
+# protocol tests below check.
+_POINT = [cls.__name__ for cls in MODELS
+          if cls.__module__.startswith("views_baseline.model.models.point")]
+_DISTRIBUTIONAL = [cls.__name__ for cls in MODELS
+                   if cls.__module__.startswith("views_baseline.model.models.distributional")]
 
 
-@pytest.mark.parametrize("Model,kwargs", _ALL_MODELS)
-def test_model_satisfies_baseline_protocol(Model, kwargs):
-    instance = Model(**kwargs)
-    assert isinstance(instance, BaselineModel)
+def _build(name):
+    catalog = BaselineModelCatalog(config=model_test_config(name),
+                                   partition_dict={"test": (493, 540)}, loa="pgm")
+    return catalog.get_model(name)
 
 
-@pytest.mark.parametrize("Model,kwargs", _DISTRIBUTIONAL_MODELS)
-def test_distributional_models_satisfy_distributional_protocol(Model, kwargs):
-    model = Model(**kwargs)
+def test_every_registered_model_is_point_or_distributional():
+    # Sanity floors against an empty or mis-split registry; the exact set of models is pinned
+    # in test_reproducibility_gate.py (EXPECTED_GENOMES).
+    assert len(_POINT) >= 3 and len(_DISTRIBUTIONAL) >= 13, (_POINT, _DISTRIBUTIONAL)
+    assert len(_POINT) + len(_DISTRIBUTIONAL) == len(MODELS), "a model outside both packages"
+
+
+@pytest.mark.parametrize("name", _POINT + _DISTRIBUTIONAL)
+def test_model_satisfies_baseline_protocol(name):
+    assert isinstance(_build(name), BaselineModel)
+
+
+@pytest.mark.parametrize("name", _DISTRIBUTIONAL)
+def test_distributional_models_satisfy_distributional_protocol(name):
+    model = _build(name)
     assert isinstance(model, DistributionalBaselineModel)
     # isinstance on a runtime-checkable Protocol only checks the attribute EXISTS; pin its value.
     assert model.distributional is True
 
 
-@pytest.mark.parametrize("Model,kwargs", _POINT_MODELS)
-def test_non_distributional_models_reject_distributional_protocol(Model, kwargs):
-    assert not isinstance(Model(**kwargs), DistributionalBaselineModel)
+@pytest.mark.parametrize("name", _POINT)
+def test_non_distributional_models_reject_distributional_protocol(name):
+    assert not isinstance(_build(name), DistributionalBaselineModel)

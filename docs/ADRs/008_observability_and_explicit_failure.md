@@ -28,10 +28,8 @@ The project adopts two complementary principles:
 
 ### Module-level loggers
 
-Four modules create named loggers:
+Every module that logs creates a named logger, `logger = logging.getLogger(__name__)`, so the logger name is the module path. (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`) As of 2026-12-07 these are `model/grid.py`, the point models, `pooled_conflictology.py`, `smoothing.py`, `matryoshka/model.py`, `model/distributions/{families,transforms}.py`, and:
 
-- `views_baseline/model/baseline.py`: `logger = logging.getLogger(__name__)` → logger name `views_baseline.model.baseline`
-- `views_baseline/model/helpers.py`: `logger = logging.getLogger(__name__)` → logger name `views_baseline.model.helpers`
 - `views_baseline/manager/baseline_manager.py`: `logger = logging.getLogger(__name__)` → logger name `views_baseline.manager.baseline_manager`
 - `views_baseline/infrastructure/reproducibility_gate.py`: `logger = logging.getLogger(__name__)` → logger name `views_baseline.infrastructure.reproducibility_gate`
 
@@ -54,7 +52,7 @@ These messages confirm that control flow reached the expected branch. They carry
 
 ### WARNING-level logging
 
-The following WARNING-level message is emitted by `helpers.filter_entities()` when entities present at `train_end` are absent from the fitted model state. All four models that perform entity filtering delegate to this shared helper:
+The following WARNING-level message is emitted by `filter_entities()` in `model/grid.py` (was `helpers.filter_entities()`; #207) when entities present at `train_end` are absent from the fitted model state. All four models that perform entity filtering delegate to this shared helper:
 
 - `"{model_name}: {n} entities dropped"` — emitted once per predict call if any entities are absent from the fitted state. `model_name` is passed by the calling model (`LocfModel`, `AverageModel`, `ConflictologyModel`, or `MixtureBaseline`).
 
@@ -98,8 +96,8 @@ This is the outermost fail-loud boundary. It fires at the start of `_setup_model
 
 `get_model()` raises `ValueError` in two cases:
 
-1. The requested model name is not in `self.models` (unknown model): raises `ValueError` with the unknown name and the list of available names in the message.
-2. A required config key listed in `MODEL_GENOMES[model_name]` is absent from `self.config`: raises `ValueError` naming the missing keys.
+1. The requested model name is not in `registry.MODELS` (unknown model; `self.models` before ADR-025): raises `ValueError` with the unknown name and the list of available names in the message.
+2. A key in the model class's `CONFIG_KEYS` (`MODEL_GENOMES[model_name]` before ADR-025) is absent from `self.config`: raises `ValueError` naming the missing keys.
 
 This serves as defense-in-depth behind the gate. It fires at model construction time, before any data is loaded or any computation occurs.
 

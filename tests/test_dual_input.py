@@ -8,71 +8,43 @@ entry boundary, so the downstream windowing, fitting, and seeded sampling are by
 
 import numpy as np
 import pytest
-from conftest import make_dummy_df, make_dummy_ff
+from conftest import make_dummy_df, make_dummy_ff, model_test_config
 
-from views_baseline.model.models.distributional import (
-    ConflictologyModel,
-    EmpiricalKDEMixtureConflictology,
-    InterpolatedQuantileConflictology,
-    KDEConflictology,
-    MixtureBaseline,
-    NeighbourhoodConflictology,
-    ParametricConflictology,
-    ParametricHurdleConflictology,
-    PooledConflictology,
-    RollingConflictology,
-    RollingNeighbourhoodConflictology,
-    RollingPooledConflictology,
-)
-from views_baseline.model.models.point import AverageModel, LocfModel, ZeroModel
+from views_baseline.model.catalog import BaselineModelCatalog
+from views_baseline.model.models.point import LocfModel, ZeroModel
+from views_baseline.model.registry import MODELS
 
 pytest.importorskip("views_frames")
 
 _P = {"test": (493, 540)}
 _BASE = dict(targets=["y1", "y2"], partition_dict=_P, loa="pgm")
 
-# (name, zero-arg factory) — factories so each fit() gets a fresh instance.
-_MODELS = [
-    ("ZeroModel", lambda: ZeroModel(**_BASE)),
-    ("LocfModel", lambda: LocfModel(**_BASE)),
-    ("AverageModel", lambda: AverageModel(**_BASE, window_months=3)),
-    ("ConflictologyModel",
-     lambda: ConflictologyModel(**_BASE, window_months=3, n_samples=8, seed=42)),
-    ("MixtureBaseline",
-     lambda: MixtureBaseline(**_BASE, window_months=3, lambda_mix=0.1, n_samples=8, seed=42)),
-    ("ParametricConflictology",
-     lambda: ParametricConflictology(**_BASE, window_months=3, n_samples=8,
-                                     family="nb", transform="none", seed=42)),
-    ("ParametricHurdleConflictology",
-     lambda: ParametricHurdleConflictology(**_BASE, window_months=3, n_samples=8,
-                                           family="gamma", transform="none", seed=42)),
-    ("InterpolatedQuantileConflictology",
-     lambda: InterpolatedQuantileConflictology(**_BASE, window_months=3, n_samples=8, seed=42)),
-    ("RollingConflictology",
-     lambda: RollingConflictology(**_BASE, window_months=3, n_samples=8, seed=42)),
-    ("PooledConflictology",
-     lambda: PooledConflictology(**_BASE, window_months=3, n_samples=8, pool_by="map", seed=42)),
-    ("RollingPooledConflictology",
-     lambda: RollingPooledConflictology(**_BASE, window_months=3, n_samples=8, pool_by="map",
-                                        seed=42)),
-    ("NeighbourhoodConflictology",
-     lambda: NeighbourhoodConflictology(**_BASE, window_months=3, n_samples=8, radius=1,
-                                        seed=42)),
-    ("RollingNeighbourhoodConflictology",
-     lambda: RollingNeighbourhoodConflictology(**_BASE, window_months=3, n_samples=8, radius=1,
-                                               seed=42)),
-    ("KDEConflictology",
-     lambda: KDEConflictology(**_BASE, window_months=3, n_samples=8, bandwidth=1.0, seed=42)),
-    ("EmpiricalKDEMixtureConflictology",
-     lambda: EmpiricalKDEMixtureConflictology(**_BASE, window_months=3, n_samples=8,
-                                              alpha=0.5, bandwidth=1.0, seed=42)),
-]
-_IDS = [n for n, _ in _MODELS]
 # MatryoshkaConflictology is left out on purpose: it needs ten years of history and a grid with
 # countries, which the tiny frames here lack. It has its own DataFrame-vs-FeatureFrame test
 # (test_matryoshka.py), and it is the one exception to C-34: predict reads the target values,
 # because a forecast from origin train_end + k draws from the history up to that month (ADR-024).
 # test_matryoshka_predict_needs_its_target_columns pins the exception.
+_LEFT_OUT = {"MatryoshkaConflictology"}
+
+
+def _factory(name):
+    """A zero-arg factory, so each fit() gets a fresh instance. Small windows and sample
+    counts suit the tiny frames here."""
+    config = model_test_config(name, regression_targets=["y1", "y2"], window_months=3,
+                               n_samples=8, lambda_mix=0.1)
+    catalog = BaselineModelCatalog(config=config, partition_dict=_P, loa="pgm")
+    return lambda: catalog.get_model(name)
+
+
+# Every registered model but those in _LEFT_OUT (#213, ADR-025).
+_MODELS = [(cls.__name__, _factory(cls.__name__)) for cls in MODELS
+           if cls.__name__ not in _LEFT_OUT]
+_IDS = [n for n, _ in _MODELS]
+
+
+def test_left_out_names_only_registered_models():
+    registered = {cls.__name__ for cls in MODELS}
+    assert _LEFT_OUT <= registered, f"_LEFT_OUT names unregistered: {_LEFT_OUT - registered}"
 
 
 @pytest.mark.parametrize("factory", [f for _, f in _MODELS], ids=_IDS)

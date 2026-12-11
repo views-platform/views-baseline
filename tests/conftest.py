@@ -19,6 +19,36 @@ MANAGER_PARTITION = {"test": (120, 125)}
 
 ARTIFACT_TS = "20260101_120000"
 
+# One config every catalogued model can be built from (#213, ADR-025): every model's
+# CONFIG_KEYS with a valid value. Tests that loop over `model/registry.py` build each model
+# from it, overriding what they need, so a new model is covered without editing them.
+MODEL_TEST_CONFIG = {
+    "regression_targets": ["y1"],
+    "window_months": 6,
+    "n_samples": 16,
+    "lambda_mix": 0.5,
+    "bandwidth": 1.0,
+    "alpha": 0.5,
+    "country_column": "c_id",
+    "pool_by": "map",
+    "radius": 1,
+    "backtest_cutoffs": 1,
+    "backtest_horizon": 6,
+    "stability_refits": False,
+    "dolls": ["cell", "near", "country", "map"],
+    "seed": 42,
+}
+# Keys one model needs a value for that the shared config cannot give every model.
+MODEL_TEST_EXTRA = {
+    "ParametricConflictology": {"family": "nb", "transform": "none"},
+    "ParametricHurdleConflictology": {"family": "gamma", "transform": "none"},
+}
+
+
+def model_test_config(name, **overrides):
+    """The shared config for model ``name``, with ``overrides`` applied last."""
+    return {**MODEL_TEST_CONFIG, **MODEL_TEST_EXTRA.get(name, {}), **overrides}
+
 
 def make_dummy_df(entity_id="priogrid_id", time_range=range(440, 540)):
     """

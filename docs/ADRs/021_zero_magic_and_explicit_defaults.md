@@ -86,7 +86,7 @@ Trivial, non-domain constants with no output/reproducibility impact (loop bounds
 
 1. Add `seed` to `ALGORITHM_GENOMES` for `ConflictologyModel` and `MixtureBaseline` (`infrastructure/reproducibility_gate.py`).
 2. Forward `seed=self.config["seed"]` in `catalog.py` `_get_conflictology_model` / `_get_mixture_model`.
-3. Introduce a single `DEFAULT_SEED = 42` constant (module-level in `model/baseline.py`) referenced by the constructor defaults; remove the duplicated inline `42` literals (C-25).
+3. Introduce a single `DEFAULT_SEED = 42` constant (module-level in `model/baseline.py`; now `model/defaults.py`, #207) referenced by the constructor defaults; remove the duplicated inline `42` literals (C-25).
 4. **Coordinated rollout (C-24) — there is no Law-1-clean baseline-only interim.** Because the catalog now reads `config["seed"]` *strictly* (a `config.get("seed", 42)` fallback would itself be the magic default this ADR retires), the ~9 distributional configs that omit `seed` must declare it first. Land as one coordinated views-baseline + views-models change: **(a)** add `seed` to the ~9 views-models configs that omit it (lucid_dream + the 8 MixtureBaseline models); **(b)** in views-baseline, add `seed` to `ALGORITHM_GENOMES` (so a missing seed fails as a clean `MissingHyperparameterError` at audit time, not a deep `KeyError`), forward `config["seed"]`, add the `DEFAULT_SEED` constructor sentinel, and the tests. The `DEFAULT_SEED` constant is the sentinel for direct/test construction only — the catalog does **not** use it.
 5. Tests: the failing stubs in `tests/test_falsification_seed_wiring.py` enforce forwarding; add a genome test (missing `seed` → `MissingHyperparameterError`) and a param-completeness test (factory forwards ⊇ constructor's non-defaulted params).
 6. Amend **ADR-011 §2** with a status note pointing here; keep C-05 index-position hardening as ongoing work under Law 2.
@@ -107,7 +107,7 @@ If nothing else is required for a given change, that is fine — this ADR is a s
 ## Open Questions
 
 - Should the constructor `seed` default be removed entirely (Alternative B) once all configs declare `seed`, or retained as a named sentinel? Deferred.
-- Should a lightweight CI grep enforce "no un-named domain literal in `model/`" (mechanising Law 2), analogous to the import-linter gap noted in ADR-002/C-09?
+- Should a lightweight CI grep enforce "no un-named domain literal in `model/`" (mechanising Law 2), analogous to the AST test that has enforced the pipeline-core import rule since 2026-12-07 (ADR-002/C-09, #205)?
 
 ---
 

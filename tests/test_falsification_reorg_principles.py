@@ -15,7 +15,7 @@ Two kinds of test live here:
 
 Findings (see the /falsify report):
   P1 DIP  — model logic still imports concrete pandas (deferred to PR-2, #53-#56).  HARD.
-  P2 OCP  — adding a model modifies catalog.py + ALGORITHM_GENOMES (known C-19).     SOFT.
+  P2 OCP  — adding a model modifies catalog.py (C-19). RESOLVED by #212 (ADR-025).
   P4 SCREAM — frames/pooling.py is pandas->numpy windowing, not a Frame boundary.    SOFT.
   P5 ADP  — the model-layer import graph is acyclic.                                 SURVIVED.
 """
@@ -23,8 +23,6 @@ Findings (see the /falsify report):
 import ast
 import collections
 import pathlib
-
-import pytest
 
 PKG = pathlib.Path(__file__).resolve().parent.parent / "views_baseline"
 MODEL = PKG / "model"
@@ -129,29 +127,27 @@ def test_dip_pandas_confined_to_input_adapter():
 
 
 # ---------------------------------------------------------------------------
-# P2 (SOFT, OCP) — adding a model should not require modifying the catalog (known C-19).
-# The catalog hardcodes a model registry, so a new model is not a pure extension.
+# P2 (RESOLVED, #212, ADR-025) — adding a model does not modify the catalog (C-19). The
+# catalog builds every model from model/registry.py, so it holds no table of models.
+# Permanent guard (was strict-xfail until the registry landed).
 # ---------------------------------------------------------------------------
-@pytest.mark.xfail(
-    strict=True,
-    reason="OCP: catalog hardcodes the model registry (C-19 three-registry); "
-    "adding a model modifies catalog.py + ALGORITHM_GENOMES",
-)
 def test_ocp_catalog_does_not_hardcode_model_registry():
+    """The catalog names no model: it imports only from model/registry.py and mentions no
+    model class or model name. Any table, if/elif chain or list of models would have to; the
+    behaviour side is test_registry.py's added-model test."""
+    from views_baseline.model.registry import MODELS
+
     tree = ast.parse((MODEL / "catalog.py").read_text())
-    hardcoded = 0
+    names = {cls.__name__ for cls in MODELS}
+    found = []
     for node in ast.walk(tree):
-        # the `self.models = { "ZeroModel": ..., ... }` dispatch dict — count a literal's
-        # entries, and treat a dict-comprehension / `dict(...)` build as hardcoded too (>=1),
-        # so a comprehension refactor of a still-hardcoded registry doesn't false-XPASS (C-36).
-        if isinstance(node, ast.Assign):
-            if isinstance(node.value, ast.Dict):
-                hardcoded = max(hardcoded, len(node.value.keys))
-            elif isinstance(node.value, ast.DictComp):
-                hardcoded = max(hardcoded, 1)
-    assert hardcoded == 0, (
-        f"OCP: catalog hardcodes {hardcoded} model entries (modification surface)"
-    )
+        if isinstance(node, ast.ImportFrom) and node.module != "views_baseline.model.registry":
+            found.append(f"import from {node.module} at line {node.lineno}")
+        if isinstance(node, ast.Name) and node.id in names:
+            found.append(f"model class {node.id} at line {node.lineno}")
+        if isinstance(node, ast.Constant) and node.value in names:
+            found.append(f"model name {node.value!r} at line {node.lineno}")
+    assert found == [], f"OCP: catalog.py holds its own model list: {found}"
 
 
 # ---------------------------------------------------------------------------

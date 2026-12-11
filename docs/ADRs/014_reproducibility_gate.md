@@ -6,6 +6,8 @@
 
 ---
 
+> **Amended by ADR-025 (2026-12-11, epic #209).** `Config.ALGORITHM_GENOMES` is derived from `model/registry.py` (each class's `CONFIG_KEYS`) rather than written by hand. The source of truth for which keys a model requires moves to the model classes; the gate stays the importable, auditing definition, with the same keys per model.
+
 ## Context
 
 views-baseline has no canonical, importable definition of which hyperparameters each baseline algorithm requires. The `BaselineModelCatalog` validates algorithm-specific keys (`window_months`, `n_samples`, `lambda_mix`) at model instantiation time, but pipeline-level keys (`steps`, `time_steps`) are consumed silently by the manager without any presence check. A missing `time_steps` key would surface as a `KeyError` deep inside `_generate_predictions`, far from the configuration boundary where it belongs.

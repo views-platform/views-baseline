@@ -83,8 +83,8 @@ The S8 closeness experiment found `gamma`/`none` the closest on **magnitude fide
 - **Output construction (ADR-020):** single `to_prediction_frames` seam; pandas confined to the `to_feature_frame` boundary.
 - **Predict scaffold (ADR-011):** `predict()` delegates the shared distributional shell (entity→time→target fill, seeded RNG, entity drop/`require_entities`, seam construction) to `frames.output.sample_prediction_grid(..., draw_cell)`, supplying only the per-cell hurdle draw (Bernoulli zero-gate + positive-part `sample_family` → per-sample detransform → `clamp_floor`) as `draw_cell`, plus `level=ff.index.level` (PR-2 changed `sample_prediction_grid`'s signature to take `level`, not `(loa, index_names)`).
 - **Precision (C-32):** `views_frames.FeatureFrame` storage is `float32` by design, so the pooled window magnitudes (and thus the fitted zero-rate and positive-part params) are `float32`-rounded relative to raw `float64` (accepted trade-off). The entity/tail/RNG-advance **order** is preserved exactly (ADR-011), and a DataFrame and the `FeatureFrame` built from it produce identical output — so reproducibility holds bit-for-bit for both input types.
-- **Instantiated by:** `BaselineModelCatalog._get_parametric_hurdle()`.
-- **Genome:** `ALGORITHM_GENOMES["ParametricHurdleConflictology"] = ["window_months", "n_samples", "seed", "family", "transform"]`.
+- **Instantiated by:** `BaselineModelCatalog.get_model("ParametricHurdleConflictology")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months", "n_samples", "seed", "family", "transform")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["ParametricHurdleConflictology"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 
 ---
 
@@ -136,6 +136,7 @@ Files: `tests/test_parametric.py`, `tests/test_distributions.py`, `tests/test_ca
 | `nb` rejected by the hurdle | Red — native-zero family fails loud. |
 | `clamp_floor` unit behaviour (`test_distributions.py`) | Green/Red — floors negatives, WARNs, leaves non-negatives untouched. |
 | Catalog forwarding + genome audit + protocol | Beige — `family`/`transform`/`seed` forwarded & audited; satisfies `DistributionalBaselineModel`. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

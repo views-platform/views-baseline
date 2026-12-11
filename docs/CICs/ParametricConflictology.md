@@ -86,8 +86,8 @@ The shipped families are **`nb`** (negative binomial, Gamma-Poisson mixture) and
 
 - **Depends on:** `numpy`; `views_baseline.model.distributions` (strategy registry: `fit_family`/`sample_family`, `NATIVE_ZERO_FAMILIES`, `TRANSFORMS`, `clamp_log`, `validate_family_transform`); `views_baseline.model.frames.input.to_feature_frame` (the single pandas boundary, ADR-019); `views_baseline.model.frames.pooling.window_pool` (numpy windowing); `views_baseline.model.frames.output.sample_prediction_grid`. pandas is not a runtime dependency — confined to `to_feature_frame`, imported only under `TYPE_CHECKING`.
 - **Predict scaffold (ADR-011/ADR-020):** `predict()` delegates the shared distributional shell to `frames.output.sample_prediction_grid(..., draw_cell)` (the entity→time→target fill, seeded RNG, entity drop/`require_entities`, and `to_prediction_frames` construction), supplying only a per-cell `draw_cell` closure and `level=ff.index.level`. No inline `PredictionFrame` construction; pandas confined to the `to_feature_frame` boundary.
-- **Instantiated by:** `BaselineModelCatalog._get_parametric_conflictology()`.
-- **Genome:** `ReproducibilityGate.Config.ALGORITHM_GENOMES["ParametricConflictology"] = ["window_months", "n_samples", "seed", "family", "transform"]`.
+- **Instantiated by:** `BaselineModelCatalog.get_model("ParametricConflictology")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months", "n_samples", "seed", "family", "transform")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["ParametricConflictology"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 - **Pool equivalence:** `self.pools` is built by the same `window_pool` as `ConflictologyModel`, so the closeness measurement (S3/S8 harness) is valid.
 - **Precision (C-32):** `views_frames.FeatureFrame` storage is `float32` by design, so the pooled window magnitudes fed to `fit_family` are `float32`-rounded relative to raw `float64` (accepted trade-off). The entity/tail/RNG-advance **order** is preserved exactly (ADR-011), and a DataFrame and the `FeatureFrame` built from it produce identical output — so the golden characterization test's exact `y_pred` pin holds for both input types.
 
@@ -145,6 +145,7 @@ Files: `tests/test_parametric.py`, `tests/test_distributions.py`, `tests/test_go
 | Catalog forwarding + illegal-combo (`test_catalog.py`) | Beige — `family`/`transform`/`seed` forwarded; illegal combo fails via the catalog. |
 | Genome audit (`test_reproducibility_gate.py`) | Beige — `family`/`transform`/`seed` are required, audited keys. |
 | Protocol conformance (`test_protocol.py`) | Beige — satisfies `DistributionalBaselineModel`. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

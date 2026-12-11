@@ -133,7 +133,9 @@ Create `self.rng` in `__init__` or `fit()`, reuse across `predict()` calls witho
 
 ## Implementation Notes
 
-The contract is implemented in two locations:
+> **Updated 2026-12-07 (#207):** the two locations below no longer exist. The epic #47 reorg moved the models to `model/models/distributional/`, and every distributional model that draws one cell at a time now draws through `sample_prediction_grid()` in `model/frames/output.py`: one `np.random.default_rng(seed)` per predict, entity → time → target. Models that draw blocks of cells (Matryoshka) keep the same order themselves. The snippets below are the original form.
+
+The contract was originally implemented in two locations:
 
 **`ConflictologyModel.predict()`** (`views_baseline/model/baseline.py`):
 ```python
@@ -178,6 +180,6 @@ New distributional models must follow this pattern: fresh `default_rng(self.seed
 ## References
 
 - ADR-004: Rules for Evaluation and Stability (RNG reproducibility open question)
-- `views_baseline/model/baseline.py` — `ConflictologyModel.predict()`, `MixtureBaseline.predict()`
+- `views_baseline/model/frames/output.py` — `sample_prediction_grid()` (path updated 2026-12-07, #207: the epic #47 reorg split `model/baseline.py` and `model/helpers.py`)
 - `tests/test_baseline.py` — reproducibility tests
 - NumPy documentation: `numpy.random.default_rng` guarantees

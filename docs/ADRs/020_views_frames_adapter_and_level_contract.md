@@ -25,7 +25,7 @@ A decision is needed **now** because the suite cannot be green under the pipelin
 
 ## Decision
 
-**1. One construction seam.** All `PredictionFrame` construction is consolidated into a single function, `to_prediction_frames(...)`, in `model/helpers.py`. It is the *only* place in the repository that imports and constructs `views_frames` types. Its shape:
+**1. One construction seam.** All `PredictionFrame` construction is consolidated into a single function, `to_prediction_frames(...)`, in `model/helpers.py` (now `model/frames/output.py`, #207). It is the *only* place in the repository that imports and constructs `views_frames` types. (2026-12-07, #207: still the only place that constructs `PredictionFrame`; other modules now import `views_frames` input types, such as `FeatureFrame` in `model/frames/input.py` and `SpatialLevel`.) Its shape:
 
 ```python
 def to_prediction_frames(
@@ -97,7 +97,7 @@ def to_prediction_frames(
 
 ## Implementation Notes
 
-- **Seam:** `views_baseline/model/helpers.py` — add `to_prediction_frames`; make `build_prediction_frame` delegate; delete `build_prediction_grid`.
+- **Seam:** `views_baseline/model/helpers.py` (now `model/frames/output.py`, #207) — add `to_prediction_frames`; make `build_prediction_frame` delegate; delete `build_prediction_grid`.
 - **Level:** `resolve_level(loa, entity_idx) -> SpatialLevel` (one place); raise on `loa`⇔`entity_idx` mismatch or non-`(time, entity)` index. Lazy `views_frames.SpatialLevel` import.
 - **Models:** route `ConflictologyModel.predict` and `MixtureBaseline.predict` through the seam; **preserve** entity→time→target RNG order (ADR-011), `distributional` markers, entity-drop warnings, `require_entities`. Edit `baseline.py` with targeted replacements (anti-truncation rule).
 - **Protocol:** `model/protocol.py` `predict()` return → `dict[str, PredictionFrame]`.

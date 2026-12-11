@@ -1,5 +1,7 @@
 import logging
 
+from views_baseline.model.registry import GENOMES
+
 from .exceptions import MissingHyperparameterError
 
 logger = logging.getLogger(__name__)
@@ -14,7 +16,9 @@ class ReproducibilityGate:
     The audit_manifest() method enforces these contracts at runtime.
 
     This class is importable by downstream packages (e.g. views-models)
-    so they can validate their config_hyperparameters.py files statically.
+    so they can validate their config_hyperparameters.py files statically. Since ADR-025 the
+    per-algorithm keys come from model/registry.py, so importing the gate imports the model
+    classes (and their numpy/scipy dependencies) too.
     """
 
     class Config:
@@ -25,7 +29,7 @@ class ReproducibilityGate:
         # `regression_targets` and `level` were promoted here after the pipeline-core
         # #380 outage (issue #85): both are dereferenced unconditionally on every run —
         # `level` at `manager/baseline_manager.py` one line after this audit returns, and
-        # `regression_targets` by all seven catalog factories — but neither was declared,
+        # `regression_targets` by the catalog for every model — but neither was declared,
         # so a config missing one cleared both validation layers and died on a bare
         # KeyError deep in a factory. ADR-009 recorded that gap as accepted debt in March
         # 2026; it is what the outage was made of. Verified against all 29 shipped
@@ -38,49 +42,10 @@ class ReproducibilityGate:
             "level",
         ]
 
-        # Algorithm-specific keys (audited only when the algorithm matches).
-        ALGORITHM_GENOMES = {
-            "ZeroModel": [],
-            "LocfModel": [],
-            "AverageModel": ["window_months"],
-            "ConflictologyModel": ["window_months", "n_samples", "seed"],
-            "MixtureBaseline": ["window_months", "lambda_mix", "n_samples", "seed"],
-            # Parametric climatology (ADR-022): `family` and `transform` join `seed` as
-            # required, audited reproducibility keys — no magic defaults (ADR-021).
-            "ParametricConflictology": [
-                "window_months", "n_samples", "seed", "family", "transform",
-            ],
-            "ParametricHurdleConflictology": [
-                "window_months", "n_samples", "seed", "family", "transform",
-            ],
-            # Smoothed climatology (ADR-023): B has no tuning key; its plotting position
-            # is its definition, not a parameter.
-            "InterpolatedQuantileConflictology": ["window_months", "n_samples", "seed"],
-            # Conflictology with its window ending at each rolling origin (#126, ADR-024).
-            "RollingConflictology": ["window_months", "n_samples", "seed"],
-            # Conflictology pooled over an area (#151): `pool_by` names the area column, or
-            # "map" for every cell. Required, no default (ADR-021).
-            "PooledConflictology": ["window_months", "n_samples", "seed", "pool_by"],
-            "RollingPooledConflictology": ["window_months", "n_samples", "seed", "pool_by"],
-            # Conflictology pooled over a disc of cells (#178): `radius` in grid cells, an
-            # integer >= 0 (5 is Matryoshka's near doll). Required, no default (ADR-021).
-            "NeighbourhoodConflictology": ["window_months", "n_samples", "seed", "radius"],
-            "RollingNeighbourhoodConflictology": ["window_months", "n_samples", "seed", "radius"],
-            # C: `bandwidth` is a number (count units) or "sj" / "silverman"; no default.
-            "KDEConflictology": ["window_months", "n_samples", "seed", "bandwidth"],
-            # E: `alpha` in [0, 1] is the weight on C; `bandwidth` is C's.
-            "EmpiricalKDEMixtureConflictology": [
-                "window_months", "n_samples", "seed", "alpha", "bandwidth",
-            ],
-            # ADR-024: no window; the history is all the data passed (at least 120 months
-            # before the earliest backtest cutoff). The doll definitions, radius, size classes,
-            # knob limits and search settings are fixed by the ADR, not configured.
-            # `dolls` (#153): which dolls to use, e.g. all four; required, no default (ADR-021).
-            "MatryoshkaConflictology": [
-                "n_samples", "seed", "country_column", "backtest_cutoffs", "backtest_horizon",
-                "stability_refits", "dolls",
-            ],
-        }
+        # Algorithm-specific keys (audited only when the algorithm matches): each model's
+        # CONFIG_KEYS, collected in model/registry.py (ADR-025). The keys are explained on the
+        # model classes. This is the same object as BaselineModelCatalog.MODEL_GENOMES.
+        ALGORITHM_GENOMES = GENOMES
 
         @staticmethod
         def audit_manifest(config: dict) -> None:

@@ -3,20 +3,12 @@ import pytest
 from views_baseline.model.catalog import BaselineModelCatalog
 from views_baseline.model.models.distributional import (
     ConflictologyModel,
-    EmpiricalKDEMixtureConflictology,
-    InterpolatedQuantileConflictology,
-    KDEConflictology,
-    MatryoshkaConflictology,
     MixtureBaseline,
-    NeighbourhoodConflictology,
     ParametricConflictology,
     ParametricHurdleConflictology,
-    PooledConflictology,
-    RollingConflictology,
-    RollingNeighbourhoodConflictology,
-    RollingPooledConflictology,
 )
 from views_baseline.model.models.point import AverageModel, LocfModel, ZeroModel
+from views_baseline.model.registry import MODELS
 
 
 def test_catalog_lists_all_models():
@@ -239,28 +231,28 @@ def test_catalog_count_family_rejected_by_hurdle_via_catalog():
 # -----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "algo, cls",
-    [
-        ("ConflictologyModel", ConflictologyModel),
-        ("MixtureBaseline", MixtureBaseline),
-        ("InterpolatedQuantileConflictology", InterpolatedQuantileConflictology),
-        ("RollingConflictology", RollingConflictology),
-        ("PooledConflictology", PooledConflictology),
-        ("RollingPooledConflictology", RollingPooledConflictology),
-        ("NeighbourhoodConflictology", NeighbourhoodConflictology),
-        ("RollingNeighbourhoodConflictology", RollingNeighbourhoodConflictology),
-        ("KDEConflictology", KDEConflictology),
-        ("EmpiricalKDEMixtureConflictology", EmpiricalKDEMixtureConflictology),
-        ("MatryoshkaConflictology", MatryoshkaConflictology),
-    ],
-)
-def test_catalog_forwards_all_config_params(algo, cls):
+# Per-model values for the forwarding test, distinct from the constructor defaults where the
+# family allows it; a count family allows only transform="none", which is also the default.
+_FORWARDING_EXTRA = {
+    "ParametricConflictology": {"family": "zinb", "transform": "none"},
+    "ParametricHurdleConflictology": {"family": "gumbel", "transform": "log1p"},
+}
+
+
+def test_the_forwarding_test_sees_every_registered_model():
+    assert len(MODELS) >= 16, f"found only {len(MODELS)} registered models"
+
+
+@pytest.mark.parametrize("cls", MODELS, ids=lambda c: c.__name__)
+def test_catalog_forwards_all_config_params(cls):
+    """Every registered model (#213): each config-supplied constructor parameter arrives."""
     import inspect
+
+    algo = cls.__name__
 
     # Distinct, non-default values for every possible constructor param.
     config = {
-        "regression_targets": ["y1"],
+        "regression_targets": ["y1", "y2"],
         "window_months": 7,
         "n_samples": 13,
         "lambda_mix": 0.3,
@@ -274,6 +266,7 @@ def test_catalog_forwards_all_config_params(algo, cls):
         "backtest_horizon": 24,
         "stability_refits": True,
         "dolls": ["cell", "near", "map"],
+        **_FORWARDING_EXTRA.get(algo, {}),
     }
     partition_dict = {"test": (445, 492)}
     catalog = BaselineModelCatalog(config=config, partition_dict=partition_dict, loa="pgm")
@@ -288,50 +281,9 @@ def test_catalog_forwards_all_config_params(algo, cls):
     config_key = {"targets": "regression_targets"}
     for pname in inspect.signature(cls.__init__).parameters:
         key = config_key.get(pname, pname)
-        if pname in injected or key not in config:
+        if pname in injected:
             continue
-        assert getattr(model, pname) == config[key], (
-            f"{algo}: constructor param '{pname}' was not forwarded from config key "
-            f"'{key}' (got {getattr(model, pname)!r}, expected {config[key]!r}) — a "
-            f"silently dropped parameter (C-10 class)."
-        )
-
-
-@pytest.mark.parametrize(
-    "algo, cls, family",
-    [
-        ("ParametricConflictology", ParametricConflictology, "nb"),
-        ("ParametricHurdleConflictology", ParametricHurdleConflictology, "gumbel"),
-    ],
-)
-def test_catalog_forwards_all_config_params_parametric(algo, cls, family):
-    """Same C-10-class guard for the parametric factories — `family`/`transform`/`seed`
-    (the newly added params, exactly the class that was dropped before) must all forward."""
-    import inspect
-
-    config = {
-        "regression_targets": ["y1"],
-        "window_months": 7,
-        "n_samples": 13,
-        "seed": 99,
-        "family": family,
-        "transform": "log1p" if family == "gumbel" else "none",
-    }
-    catalog = BaselineModelCatalog(
-        config=config, partition_dict={"test": (445, 492)}, loa="pgm"
-    )
-    model = catalog.get_model(algo)
-
-    injected = {"self", "partition_dict", "loa"}
-    # Constructor params whose config key has a different name. Without this map the
-    # rename to `regression_targets` made `pname not in config` true for `targets`, so
-    # this guard silently stopped checking the one parameter the C-10 class is about
-    # while still reporting green (#94 review, finding 1).
-    config_key = {"targets": "regression_targets"}
-    for pname in inspect.signature(cls.__init__).parameters:
-        key = config_key.get(pname, pname)
-        if pname in injected or key not in config:
-            continue
+        assert key in config, f"{algo}: test config has no value for '{key}'; add one above"
         assert getattr(model, pname) == config[key], (
             f"{algo}: constructor param '{pname}' was not forwarded from config key "
             f"'{key}' (got {getattr(model, pname)!r}, expected {config[key]!r}) — a "

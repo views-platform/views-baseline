@@ -91,8 +91,8 @@ share of 1s, and the gap grows with `h`. `"silverman"` oversmooths (Jones, Marro
   sums, which is cheap for windows of a few dozen values. **No new runtime dependency.**
 - **Shared:** `smoothing.py`, with B and E. E (#108) will reuse `draw_kde_positives` and
   `cell_bandwidth`.
-- **Instantiated by:** `BaselineModelCatalog._get_kde()`.
-- **Genome:** `["window_months", "n_samples", "seed", "bandwidth"]`.
+- **Instantiated by:** `BaselineModelCatalog.get_model("KDEConflictology")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months", "n_samples", "seed", "bandwidth")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["KDEConflictology"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 
 ---
 
@@ -133,6 +133,7 @@ All in `tests/test_smoothed_climatology.py` unless noted.
 | `test_c_each_bandwidth_runs_on_a_three_positive_window`, `test_c_selector_failure_falls_back_to_a_and_is_counted`, `test_c_counts_fallbacks_and_warns_once` | No silent failure; fallbacks are counted and equal A. |
 | `test_c_accepts_valid_bandwidths`, `test_c_rejects_invalid_bandwidths`, `test_catalog.py` bandwidth tests | Validation and the genome. |
 | `test_golden_c_with_zeros` | Exact draws at a fixed seed. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

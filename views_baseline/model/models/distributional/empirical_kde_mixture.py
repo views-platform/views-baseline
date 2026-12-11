@@ -56,6 +56,11 @@ class EmpiricalKDEMixtureConflictology:
     WARN per `predict()`.
     """
 
+    # The config keys the catalog passes to this constructor, beyond targets, partition_dict
+    # and loa (ADR-025). The gate requires each of them (ADR-021).
+    # `alpha` in [0, 1] is the weight on C; `bandwidth` is C's (ADR-023).
+    CONFIG_KEYS: tuple[str, ...] = ("window_months", "n_samples", "seed", "alpha", "bandwidth")
+
     distributional = True
 
     def __init__(

@@ -18,44 +18,34 @@ views-baseline depends on views-pipeline-core for pipeline integration (model ma
 
 ## Decision
 
+> **Amended 2026-12-07 (#205): the rule is now stricter, and tested.** No module in `views_baseline/` other than `manager/baseline_manager.py` imports `views_pipeline_core`, at any scope: not at module level, not lazily inside a function, not under `TYPE_CHECKING`. Since ADR-020 the models get `PredictionFrame` from `views_frames`, so the lazy pipeline-core imports this ADR allowed no longer exist. `tests/test_pipeline_core_boundary.py` enforces the rule. Where the text below allows a lazy import in `model/`, it is superseded.
+
 **The coupling management strategy is: zero module-level imports from views-pipeline-core in `model/`, lazy imports for `PredictionFrame` in distributional `predict()` methods, and explicit module-level imports in `manager/` and `tests/`.**
 
 ### Coupling inventory
 
-#### `model/` package — ZERO module-level imports
+#### Every module except the manager — no imports (updated 2026-12-07, #205, #207)
 
-- `model/baseline.py` — no module-level views-pipeline-core imports.
-- `model/catalog.py` — no module-level views-pipeline-core imports.
-- `model/protocol.py` — no module-level views-pipeline-core imports.
-- `model/helpers.py` — no module-level views-pipeline-core imports.
+No module in `views_baseline/` other than `manager/baseline_manager.py` imports
+`views_pipeline_core`. The models build their output with `views_frames` (`PredictionFrame`,
+`SpatioTemporalIndex`) at one seam, `to_prediction_frames` in `model/frames/output.py`
+(ADR-020). `tests/test_pipeline_core_boundary.py` enforces this.
 
-#### `model/` — 3 lazy `PredictionFrame` import sites (all inside function bodies)
+History: before ADR-020 there were three lazy `PredictionFrame` imports from
+views-pipeline-core inside `model/` (`ConflictologyModel.predict()`, `MixtureBaseline.predict()`
+and `build_prediction_frame()`, in the files `model/baseline.py` and `model/helpers.py` that the
+epic #47 reorg later split up).
 
-```python
-# model/baseline.py — ConflictologyModel.predict()
-from views_pipeline_core.data.prediction_frame import PredictionFrame
-
-# model/baseline.py — MixtureBaseline.predict()
-from views_pipeline_core.data.prediction_frame import PredictionFrame
-
-# model/helpers.py — build_prediction_frame()  (used by ALL point models since ADR-010/ADR-017)
-from views_pipeline_core.data.prediction_frame import PredictionFrame
-```
-
-These are the only points where `model/` touches views-pipeline-core. Since ADR-010/ADR-017 unified all models onto PredictionFrame output, the point models reach pipeline-core too — via `build_prediction_frame()` in `helpers.py`. All three sites are still lazy (inside function bodies), so `model/` remains importable without views-pipeline-core; the dependency is incurred only when `predict()` is actually called.
-
-> **Status update (ADR-020, 2026-06-24):** the three lazy sites are now **one**. All
-> `PredictionFrame` construction is consolidated into `to_prediction_frames` in
-> `model/helpers.py`, which lazy-imports the **`views_frames`** leaf (`PredictionFrame`,
-> `SpatioTemporalIndex`) — re-exported by views-pipeline-core ≥3.0.0 (#188). `model/` still
-> carries no module-level frame import; the single-site rule supersedes the three-site
-> description above, and `build_prediction_grid()` was deleted.
-
-#### `manager/baseline_manager.py` — 4 module-level imports
+#### `manager/baseline_manager.py` — module-level imports (updated 2026-12-07, #207)
 
 ```python
 from views_pipeline_core.files.utils import generate_model_file_name, read_dataframe
 from views_pipeline_core.managers.model import ForecastingModelManager, ModelPathManager
+from views_pipeline_core.modules.dataloaders.datafactory_contract import (
+    DATA_FORMAT_DATAFRAME,
+    DATA_FORMAT_FEATURE_FRAME,
+)
+from views_pipeline_core.modules.dataloaders.frame_cache import load_frame_cache
 ```
 
 These are acceptable: `manager/` is the pipeline integration layer and is expected to couple tightly to views-pipeline-core. It is not independently testable by design. The manager also depends on `_get_cached_data_path()` from the base class at runtime.
@@ -63,23 +53,23 @@ These are acceptable: `manager/` is the pipeline integration layer and is expect
 #### `tests/` — mixed
 
 - `tests/conftest.py` — imports `PredictionFrame` (assertion helper for PF output) and `ConfigurationManager`.
-- `tests/test_baseline.py` — exercises `predict()` for **all** models, so all now reach `PredictionFrame` via `build_prediction_frame` / distributional `predict()`. **This file now requires views-pipeline-core** (see the narrowed guarantee below).
+- `tests/test_baseline.py` — exercises `predict()` for **all** models. Their `predict()` reaches `views_frames`, not views-pipeline-core (ADR-020; updated 2026-12-07, #207).
 - `tests/test_baseline_manager.py` — module-level `ConfigurationManager` import (required to construct manager instances).
 - `tests/test_catalog.py` — no views-pipeline-core imports (catalog construction only; does not call `predict()`).
 - `tests/test_protocol.py` — no views-pipeline-core imports (`isinstance` protocol checks only).
 
 ### Rules
 
-1. **`model/` must have zero module-level imports from views-pipeline-core.** Any new import in `model/` that touches views-pipeline-core must use the lazy import pattern (import inside the function that needs it).
+1. **No module outside `manager/baseline_manager.py` imports views-pipeline-core, at any scope** (amended 2026-12-07, #205; was: zero module-level imports in `model/`, lazy imports allowed).
 2. **`manager/` may import freely from views-pipeline-core** at module level. This is the integration boundary.
 3. **Tests may import from views-pipeline-core** as needed, but should prefer lazy imports when testing model code to preserve the testability guarantee.
-4. **New lazy import sites must be documented** in this ADR's coupling inventory.
+4. ~~New lazy import sites must be documented~~ There are no lazy import sites; rule 1 forbids them (amended 2026-12-07, #205).
 
 ---
 
 ## Rationale
 
-- The `model/` zero-**module-level**-import rule keeps `model/` *importable* without views-pipeline-core. **Narrowed guarantee (ADR-010/ADR-017):** since all models now emit PredictionFrame, calling any model's `predict()` reaches pipeline-core. `tests/test_catalog.py` and `tests/test_protocol.py` (which only construct/inspect, never `predict()`) still run without pipeline-core; `tests/test_baseline.py` no longer does, because every model's `predict()` now builds a PredictionFrame. The original "run the whole model test suite without pipeline-core" property no longer holds — this is an accepted cost of unifying on PredictionFrame.
+- The `model/` zero-**module-level**-import rule keeps `model/` *importable* without views-pipeline-core. **Narrowed guarantee (ADR-010/ADR-017):** since all models now emit PredictionFrame, calling any model's `predict()` reached pipeline-core. (Since ADR-020 it reaches `views_frames` instead, and no model module imports pipeline-core at all; #205, #207.) `tests/test_catalog.py` and `tests/test_protocol.py` (which only construct/inspect, never `predict()`) still run without pipeline-core; `tests/test_baseline.py` no longer does, because every model's `predict()` now builds a PredictionFrame. The original "run the whole model test suite without pipeline-core" property no longer holds — this is an accepted cost of unifying on PredictionFrame.
 - Module-level imports in `manager/` are acceptable because the manager is inherently a views-pipeline-core adapter. Testing it requires views-pipeline-core anyway (via `ConfigurationManager`, `ForecastingModelManager`).
 - Lazy imports in `predict()` are a pragmatic compromise: distributional output requires `PredictionFrame`, but the import cost is paid only at prediction time, not at module load time.
 
@@ -113,7 +103,7 @@ Define a `views_baseline.model.prediction.DistributionalOutput` class that wraps
 
 ### Positive
 
-- `model/` remains *importable* without views-pipeline-core; catalog/protocol tests still run in isolation. (Model `predict()` tests now require pipeline-core — see the narrowed guarantee under Rationale.)
+- `model/` remains *importable* without views-pipeline-core; catalog/protocol tests still run in isolation. (Model `predict()` needs `views_frames`, not pipeline-core, since ADR-020; #207.)
 - The coupling inventory is explicit and auditable. New coupling is visible in code review.
 - Import-time failures in `manager/` are loud and immediate, which is the correct failure mode for integration code.
 
@@ -129,21 +119,7 @@ Define a `views_baseline.model.prediction.DistributionalOutput` class that wraps
 
 The coupling management strategy is already implemented. This ADR codifies it.
 
-To verify the zero-import rule for `model/`:
-
-```bash
-grep -r "from views_pipeline_core" views_baseline/model/ | grep -v "def predict"
-```
-
-This should return no results. Any match indicates a module-level import that violates the rule.
-
-To verify lazy imports are inside function bodies:
-
-```bash
-grep -n "from views_pipeline_core" views_baseline/model/baseline.py
-```
-
-Both results should be inside `predict()` methods (indented, after `def predict`).
+To verify the rule (amended 2026-12-07, #205), run `pytest tests/test_pipeline_core_boundary.py`. It runs in CI with the rest of the suite.
 
 ---
 
@@ -151,13 +127,13 @@ Both results should be inside `predict()` methods (indented, after `def predict`
 
 - The test suite implicitly validates the coupling strategy: if a module-level import is added to `model/`, tests that don't need views-pipeline-core will fail when run in isolation.
 - CI should run model tests (`test_baseline.py`, `test_catalog.py`, `test_protocol.py`) in an environment where views-pipeline-core is installed, but the zero-import rule means they *could* run without it (modulo distributional predict tests).
-- Failure mode: a contributor adds `from views_pipeline_core import X` at the top of `model/baseline.py`. This should be caught in code review by checking against this ADR.
+- Failure mode: a contributor adds `from views_pipeline_core import X` to any module other than the manager. Since 2026-12-07 (#205) `tests/test_pipeline_core_boundary.py` fails in CI, naming the module and line.
 
 ---
 
 ## Open Questions
 
-- Should a CI lint rule enforce the zero-import constraint for `model/`? A simple grep-based check would catch violations automatically.
+- ~~Should a CI lint rule enforce the zero-import constraint for `model/`?~~ Answered 2026-12-07 (#205): `tests/test_pipeline_core_boundary.py` enforces it for the whole package. Only `manager/baseline_manager.py` may import `views_pipeline_core`.
 - Should the version range for views-pipeline-core be documented here or only in `pyproject.toml`?
 - If views-pipeline-core splits into sub-packages, the coupling inventory will need restructuring.
 
@@ -168,6 +144,7 @@ Both results should be inside `predict()` methods (indented, after `def predict`
 - ADR-002: Topology and Dependency Rules (import direction constraints)
 - ADR-005: Testing as Mandatory Critical Infrastructure (testability requirement)
 - ADR-010: PredictionFrame Adoption (lazy import motivation)
-- `views_baseline/model/baseline.py` — lazy import sites
+- `views_baseline/model/frames/output.py` — the one `views_frames` construction seam (ADR-020)
+- `tests/test_pipeline_core_boundary.py` — enforces the rule (#205)
 - `views_baseline/manager/baseline_manager.py` — module-level imports
 - `pyproject.toml` — views-pipeline-core version constraint

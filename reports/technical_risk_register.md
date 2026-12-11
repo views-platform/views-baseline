@@ -4,11 +4,11 @@
 |-------------------|--------------------------------------|
 | Project           | views-baseline                       |
 | Owner             | Project maintainers                  |
-| Last Updated      | 2026-11-05                           |
-| Total Concerns    | 54                                   |
-| Open Concerns     | 22                                   |
-| Resolved Concerns | 32 (incl. 1 withdrawn — C-27)         |
-| Last Review       | 2026-09-09 (`review-rr` strategic)    |
+| Last Updated      | 2026-12-11                           |
+| Total Concerns    | 55                                   |
+| Open Concerns     | 14                                   |
+| Resolved Concerns | 41 (incl. 2 withdrawn — C-27, C-22)   |
+| Last Review       | 2026-12-07 (`review-rr` strategic)    |
 
 ---
 
@@ -27,98 +27,25 @@ Tiers reflect **expected risk** (impact × likelihood), not impact alone. A sile
 
 ## Causal Clusters
 
-Root-cause groupings from the 2026-07-31 strategic review. Most are now resolved; the index
+Root-cause groupings from the 2026-07-31 strategic review, refreshed 2026-12-07. Most are now resolved; the index
 keeps the shared causes visible so a future regression is read against its cluster, not in
 isolation.
 
 | Cluster | Root cause | Entries | Status |
 |---------|-----------|---------|--------|
-| K1 — Frames boundary (DIP/SDP) | Model layer coupled to concrete platform data types; no baseline-owned seam | C-16, C-08, C-31, C-19, C-05, C-18, C-39 | Seam resolved via `to_prediction_frames` + `to_feature_frame` (ADR-019/020). **C-05 resolved 2026-09-09** — the positional index assumption no longer exists; `resolve_level` validates at the boundary. C-19's OCP half deferred (ADR-012); C-39 open — the manager-side format dispatch can silently bypass the frame path |
-| K2 — numpy-port byte-identity (epic #47) | pandas→numpy rewrite risking silent forecast drift + weak guard tests | C-32, C-33, C-34, C-35, C-36, C-37, C-29 | Resolved & merged (PR #60); only C-30 (numpy pin) deferred |
-| K3 — Seed / reproducibility | Seed not wired; determinism-only tests | C-10, C-24, C-25, C-29 | Resolved & merged (ADR-021, #31) |
-| K4 — PredictionFrame-as-sampled ecosystem | Platform treats PF as inherently distributional; point models don't fit | C-11, C-13, C-14, C-20, C-44 | **C-14 resolved downstream** — views-models' readiness contract now expects point models to omit `n_posterior_samples` (291 tests pass). C-11 lowered to T3 on its own likelihood note. C-13/C-20 remain, both external |
+| K1 — Frames boundary (DIP/SDP) | Model layer coupled to concrete platform data types; no baseline-owned seam | C-16, C-08, C-31, C-19, C-05, C-18, C-39 | Seam resolved (ADR-019/020). Open: C-39 (manager-side format dispatch can silently bypass the frame path). C-19's registry half resolved via K9 (epic #209) |
+| K2 — numpy-port byte-identity (epic #47) | pandas→numpy rewrite risking silent forecast drift + weak guard tests | C-32, C-33, C-34, C-35, C-36, C-37, C-29, C-30 | **Closed** (C-32 moved to Resolved 2026-12-07) |
+| K3 — Seed / reproducibility | Seed not wired; determinism-only tests | C-10, C-24, C-25, C-29 | **Closed** (ADR-021, #31); D-07/D-09 resolved; seed tests made genome-independent (#208) |
+| K4 — PredictionFrame-as-sampled ecosystem | Platform treats PF as inherently distributional; point models don't fit | C-11, C-13, C-14, C-20 | C-11, C-14 resolved. Open: C-13 (pipeline-core) and C-20 (views-frames), both external |
 | K5 — Input-boundary validation | Boundary doesn't validate index order / partition_dict / targets | C-05, C-06, C-07, C-42, C-48 | **Closed except one key.** C-05/C-06/C-07/C-42 all resolved: index validated at the boundary (`resolve_level`), partition dict validated (`train_test_boundary`), `regression_targets`+`level` declared and empty values rejected. Residual: `run_type` read past the gate (C-48) |
-| K6 — Cross-references are prose, not assertions | Nothing checks that a path cited by a doc, ADR or register entry still exists — so every rename silently invalidates the artifacts describing it | C-21, C-28, C-40 | C-21/C-28 resolved; **C-40 open — third recurrence.** `docs/validate_docs.sh` checks headers and links but never a cited source path. Renamed 2026-09-09: the old name ("docs lag code changes") named the artifact, not the decision, and hid that the register itself had the same drift |
-| K8 — Guards authored by the guarded | A guard is written by the author of the thing it guards, against that author's model of failure — so it encodes the same blind spot and cannot fire on it | C-44, C-50, C-52, C-53 | **Open, and newly named 2026-09-09.** Demonstrated three times in one day: the C-10 forwarding guard silently disarmed by a config-key rename; `CORE_GENOME` deletions surviving all 277 tests; conformance fixtures pinned to the same literal as the code they guard (C-50). `/falsify guard` exists for this and is not run routinely |
-| K7 — Distribution / packaging | Dependency declaration and installability | C-38, C-17, C-41, C-47 | C-17 superseded; **C-38 RESOLVED** — 1.0.2 published and a clean-room install verified, the first ever; C-41 re-scoped to T4 (scipy arrives transitively; the defect is the undeclared *direct* import); C-47 open — 3.12/3.13 unusable |
+| K6 — Cross-references are prose, not assertions | Nothing checks that a path cited by a doc, ADR or register entry still exists — so every rename silently invalidates the artifacts describing it | C-21, C-28, C-40 | No open entries (C-40 resolved 2026-12-07, #207). **Root cause untouched:** still no path check, so a fourth recurrence is possible |
+| K8 — Guards authored by the guarded | A guard is written by the author of the thing it guards, against that author's model of failure — so it encodes the same blind spot and cannot fire on it | C-44, C-50, C-52, C-53 | Open. Confirmed again 2026-12-07: clean-context guard audits found 7 survivors in #206 and 5 in #208, all fixed. `/falsify guard` now runs on every PR in the maintainer's Claude sessions; nothing makes it routine for other contributors |
+| K7 — Distribution / packaging | Dependency declaration and installability | C-38, C-17, C-41, C-47 | Open: C-47 only (3.12/3.13 not installable; cause is viewser via pipeline-core) |
+| K9 — Deferral past its threshold | A deferral tied to a size threshold is not re-examined when the threshold is crossed | C-19, C-55 | C-19 resolved 2026-12-11 by epic #209 (ADR-025), the week the review named it. C-55 open (T4): the shared mutable genome dict, the residual |
 
 ---
 
 ## Open Concerns
-
-> **Epic #22 status update (2026-06-24) — implemented in the working tree, pending commit/merge.**
-> The views-frames adoption epic (#22; stories #23–#27; ADR-020) has been implemented and verified
-> green (104 tests) in the canonical editable `views_pipeline` env. Effect on the entries below:
-> - **C-16** — resolved in code: all `PredictionFrame` construction now goes through the single
->   `to_prediction_frames` seam against the `views_frames` leaf; zero `identifiers=` calls remain.
-> - **C-08** — resolved in code: the three lazy-import/construction sites are consolidated into one.
-> - **C-15** — resolved in code: dead `build_prediction_grid` deleted.
-> - **C-19** — the half-migration/scattered-construction half is resolved (one seam; both distributional
->   sites migrated); the **OCP registry** half remains deferred per ADR-012.
-> - **C-18** — mitigated: `level` is single-sourced from the declared `loa` and validated against the
->   index (`resolve_level`); the silent-mislabel path is closed at the boundary.
-> - **C-05** — mitigated: the positional `(time, entity)` index assumption is now validated at the
->   model boundary by `resolve_level`.
-> - **C-17** — partially addressed: `views-frames` is now declared and the pipeline-core pin set to
->   `>=3.0.0,<4.0.0` (matching `views-hydranet`); `poetry.lock`/PyPI-CI remain gated on the
->   platform-wide pipeline-core 3.0.0 publish (not a views-baseline code defect).
->
-> These entries stay **Open** until the change is committed/merged, at which point they move to
-> Resolved with dates (header counts updated then).
-
-### C-09: Dependency topology rules enforced by convention only
-
-| Field | Value |
-|-------|-------|
-| ID | C-09 |
-| Tier | 3 |
-| Source | repo-assimilation (2026-06-01) |
-| Trigger | When a contributor adds a module-level `from views_pipeline_core import ...` in any `model/` file — the foundation-layer testability guarantee (ADR-002, ADR-013) is silently broken with no CI feedback |
-| Location | `views_baseline/model/` (entire package — 4 source files) |
-
-ADR-002 and ADR-013 define strict dependency topology rules: `model/` must have zero module-level imports from views-pipeline-core. These rules are enforced only by code review. No `import-linter` config, ruff plugin, or CI grep check exists. ADR-013 explicitly notes this as a known gap and suggests a CI lint rule. A single forbidden import would break the foundation-layer testability guarantee — `test_baseline.py`, `test_catalog.py`, and `test_protocol.py` would fail in environments where pipeline-core is absent or broken, and the failure would be attributed to pipeline-core rather than the import violation.
-
-> **Partial mitigation (2026-07-31):** an AST guard now walks all `Import` nodes and fails CI on a runtime `import pandas` in the model layer (C-36 resolution, `tests/test_falsification_reorg_principles.py`) — concrete enforcement of one topology rule. The general “no module-level `views_pipeline_core` import in `model/`” rule remains convention-only (no import-linter). Kept Open.
-
----
-
-### C-11: Ensemble manager incompatibility untracked in PredictionFrame migration plan
-
-| Field | Value |
-|-------|-------|
-| ID | C-11 |
-| Tier | 3 |
-| Source | expert-review (2026-06-02) |
-| Trigger | When baseline models switch to PredictionFrame output (GitHub #8) but the ensemble configuration still uses `EnsembleManager` (DataFrame-only) — ensemble evaluation fails with FileNotFoundError for all baseline constituents because it looks for `.parquet` files and finds `.npy` |
-| Location | `views_baseline/manager/baseline_manager.py` (return types), `views_pipeline_core/managers/ensemble/ensemble.py:82` (DataFrame-only ensemble), `views_pipeline_core/managers/ensemble/prediction_frame_ensemble.py:109` (PF-only ensemble), GitHub issues #8-#11 |
-
-GitHub issues #8–#11 migrate baseline output from DataFrame to PredictionFrame but do not track ensemble manager compatibility as a prerequisite. Pipeline-core has two separate ensemble managers: `EnsembleManager` (works exclusively with `pd.DataFrame`, loads `.parquet` prediction files) and `PredictionFrameEnsembleManager` (works exclusively with `PredictionFrame`, loads `.npy` files). After migration, baseline predictions can only be consumed by the PF ensemble. No issue verifies which ensemble currently consumes baseline outputs or tracks the ensemble config change as a dependency. This is the critical integration point — without it, the migration lands cleanly in views-baseline but breaks the monthly prediction cycle at ensemble evaluation time.
-
-**Status update (review-rr 2026-06-04):** Investigation during the migration established that no ensemble lists any baseline model as a constituent (`models` list) — baselines appear only in `regression_point_baselines`/`regression_sample_baselines` for evaluation benchmarking. The realistic likelihood of a production ensemble break is therefore much lower than first assessed. Prerequisite tracked in GitHub issue #12. Keep open until the migration (PR #15) merges and issue #12 confirms the consuming ensemble's manager/format.
-
-> **Tier lowered to 3 (from 2) — 2026-09-09, `review-rr` strategic.** Its own status note establishes that no ensemble lists any baseline as a constituent, so it did not belong beside C-13 and C-39, neither of which carries a likelihood discount. Recorded here rather than in the Tier cell: the schema specifies that cell as a bare integer, and prose in it is where retired entries have twice gone unnoticed (C-27).
-
----
-
-### C-12: `skip_predictions_delivery` config key added without effect analysis
-
-| Field | Value |
-|-------|-------|
-| ID | C-12 |
-| Tier | 4 |
-| Source | expert-review (2026-06-02) |
-| Trigger | When `skip_predictions_delivery: True` is added to baseline configs per GitHub issue #10 — prediction file delivery may be suppressed in the pipeline-core stage layer, causing downstream consumers to find no output files |
-| Location | GitHub issue #10, `views_pipeline_core/managers/forecasting/stage.py` (delivery logic), `views_pipeline_core/managers/prediction/io.py` (save path) |
-
-Issue #10 requires adding `skip_predictions_delivery: True` to all PredictionFrame baseline configs because pipeline-core's `CoreConfigSniffer` mandates this key when `prediction_format == "prediction_frame"`. However, views-hydranet — the only repo that completed this migration — does not use `skip_predictions_delivery` anywhere in its codebase. The flag's actual effect on baseline's simpler delivery path has not been analyzed. It may suppress the standard prediction file write in `ForecastingStage`, which baseline's ensemble integration may depend on. Adding config keys copied from a sniffer's mandatory list without understanding their runtime effect risks silently disabling file output.
-
-**Status update (review-rr 2026-06-04):** The PFE production roadmap (pipeline-core `2026-06-01_pfe_production_roadmap.md` §4.4) clarifies that `skip_predictions_delivery` controls **only Track B** (the Arrow/parquet write); Track A+ (`.npy` for PF-ensemble consumption) is always written. PR #76 applied `True` to all 9 point-model configs, matching the deployed ranger models. The runtime effect is now understood; residual concern is only confirming no current downstream consumer reads baseline Track-B parquet. Likelihood downgraded; keep open until that consumer check is done.
-
-See also C-11 (related: both concern the PredictionFrame migration's downstream effects).
-
-> **Tier lowered to 4 (from 3) — 2026-09-09, `review-rr` strategic.** The PFE roadmap clarified the runtime effect; the residual is a single downstream-consumer check. Recorded here rather than in the Tier cell: the schema specifies that cell as a bare integer, and prose in it is where retired entries have twice gone unnoticed (C-27).
-
----
 
 ### C-13: No sample-count validation in PredictionFrame concat aggregation
 
@@ -136,34 +63,12 @@ See also C-11 (related: both concern the PredictionFrame migration's interaction
 
 ---
 
-### C-19: Output construction scattered across three sites; model addition is modification, not extension (OCP)
-
-| Field | Value |
-|-------|-------|
-| ID | C-19 |
-| Tier | 3 |
-| Source | expert-review (2026-06-24) |
-| Trigger | When a contributor applies the #21 migration only to its two *listed* sites (`helpers.py`, `baseline.py:285`) — `MixtureBaseline.predict()` at `baseline.py:402` retains the old `identifiers=` constructor and ships half-migrated; and when adding a sixth model, three parallel registries (catalog dispatch dict, `ALGORITHM_GENOMES`, `_get_*` method) must be edited in lockstep or the model is silently unavailable/unvalidated |
-| Location | **Post-reorg (2026-09-09):** `views_baseline/model/catalog.py:24-32` (dispatch dict) + `catalog.py:55-120` (seven `_get_*` factories) + `views_baseline/infrastructure/reproducibility_gate.py:27-41` (`ALGORITHM_GENOMES`) + `views_baseline/model/models/{point,distributional}/__init__.py` (re-export lists) + the `pytest.mark.parametrize` lists in `tests/test_protocol.py`, `tests/test_catalog.py`. **Pre-reorg (historical, files now deleted):** `model/baseline.py:285,402`, `model/helpers.py:136` |
-
-`PredictionFrame` is constructed at three independent sites and #21's location list names only two of them — an omission surface that ships a working point/Conflictology path while `MixtureBaseline` (`baseline.py:402`) breaks. Separately, adding a model is an Open/Closed violation: it requires coordinated edits to the catalog dispatch dict, the genome table, and a `_get_*` factory method (ADR-012 codifies the ritual). Both are the same structural issue — construction and registration logic spread across files instead of localized behind one seam. No correctness impact today beyond the half-migration risk; the cost is maintainability and a recurring edit surface for every platform change and every new model. Mitigation: collapse all frame construction into one boundary adapter (point and sample), and replace the three registries with a single registration table keyed by model name.
-
-See also C-08 (the duplicated lazy import the adapter subsumes), C-16 (the migration that exposes the three sites), D-04.
-
-> **Status (2026-07-19):** the **distributional output-construction / predict-scaffold** half is **resolved**. All four distributional models (`ConflictologyModel`, `MixtureBaseline`, `ParametricConflictology`, `ParametricHurdleConflictology`) now build output through one helper — `helpers.sample_prediction_grid(..., draw_cell)`, the distributional analogue of `build_prediction_frame` — which routes to the single `to_prediction_frames` seam; each `predict()` supplies only a per-cell `draw_cell(cid, target, rng)` closure. Behaviour-identical (byte-identity reproducibility tests, 174/174; ruff clean; `baseline.py` 586→529 LOC). The original half-migration trigger (`MixtureBaseline` old constructor) was already closed by the views-frames epic (ADR-020). **Still deferred:** the three-parallel-registries OCP half (catalog dispatch + `ALGORITHM_GENOMES` + `_get_*` factory) per ADR-012. (tech-debt-cleanup)
-
-> **Re-confirmed (2026-07-20, falsify probe P2):** the PR-1 reorg did not change the OCP posture — `catalog.py` still hardcodes a 7-entry dispatch dict + seven `_get_*` methods, so adding a model remains a modification of existing files plus an `ALGORITHM_GENOMES` edit (not a pure extension). Guarded by `tests/test_falsification_reorg_principles.py::test_ocp_catalog_does_not_hardcode_model_registry` (strict xfail — ratchets when a single registration table replaces the three registries). Consolidation stays deferred per ADR-012 (catalog < ~10 models).
-
-> **Re-confirmed (2026-09-09, repo-assimilation):** the registry count has grown from three sites to **five**. The epic #47 reorg added the per-package re-export lists (`models/point/__init__.py`, `models/distributional/__init__.py`) as a fourth coordinated edit, and the model-parametrized test lists are a fifth; the construction half remains resolved (one `to_prediction_frames` seam). Location field refreshed to post-reorg paths — the pre-reorg paths recorded above are retained as history and are also cited as *current* by eight ADRs (see C-40). Consolidation still deferred per ADR-012.
-
----
-
 ### C-20: `views_frames.PredictionFrame` silently accepts zero-sample `(N, 0)` arrays
 
 | Field | Value |
 |-------|-------|
 | ID | C-20 |
-| Tier | 3 |
+| Tier | 4 |
 | Source | pr-review (2026-06-24) |
 | Trigger | When any platform code constructs a `PredictionFrame` from a zero-width sample array — e.g. a degenerate `n_samples=0` config reaching a distributional model — `views_frames.PredictionFrame` accepts it (`sample_count == 0`) instead of raising, producing a meaningless empty-sample frame that downstream evaluation/aggregation consumes as if valid |
 | Location | External: `views_frames.PredictionFrame` (no sample-count > 0 guard). Mitigated in this repo at `views_baseline/model/frames/output.py` `to_prediction_frames` (raises on `y_pred.shape[1] == 0`); regression test `tests/test_baseline.py::test_conflictology_n_samples_zero_raises` |
@@ -171,43 +76,7 @@ See also C-08 (the duplicated lazy import the adapter subsumes), C-16 (the migra
 
 See also C-13 (the related sample-axis validation gap in PFE concat aggregation) and C-16 (the views-frames migration that surfaced this).
 
----
-
-### C-22: Baseline PredictionFrames carry no provenance metadata
-
-| Field | Value |
-|-------|-------|
-| ID | C-22 |
-| Tier | 4 |
-| Source | pr-review (2026-06-24) |
-| Trigger | When a downstream consumer needs run identity (`model`, `run_type`, `seed`, `run_id`, `data_version`) attached to a baseline forecast — the frames built by `to_prediction_frames` carry an empty `FrameMetadata`, so provenance must be reconstructed from outside the frame |
-| Location | `views_baseline/model/frames/output.py` `to_prediction_frames` — `PredictionFrame(y_pred, index)` is constructed with no `metadata` argument |
-
-`to_prediction_frames` is the single construction chokepoint (ADR-020), which makes it the natural — and only — place to stamp `FrameMetadata` (views-frames v1.4.0 added `run_id`/`data_version`) if downstream ever wants run identity carried on the frame itself. Not required for the #21 migration and not a correctness issue; recorded as an enhancement opportunity that the seam makes trivial to add later. No current consumer requests it.
-
----
-
-### C-32: Byte-identity risk of the PR-2 numpy-on-FeatureFrame migration (silent forecast drift)
-
-| Field | Value |
-|-------|-------|
-| ID | C-32 |
-| Tier | 4 |
-| Source | falsify (2026-07-20, PR-1 reorg audit — forward risk of the P1 remediation); plan (epic #47 PR-2) |
-| Trigger | When PR-2 S6–S8 (issues #53–#55) rewrite `window_pool` and the point/Mixture/parametric `fit` aggregations from pandas (`groupby(...).tail`, `.xs`, sort order) to numpy-on-FeatureFrame — any change to entity ordering, tail-selection order, or float dtype silently shifts the seeded RNG stream and therefore the sampled `y_pred` |
-| Location | `views_baseline/model/frames/pooling.py` (`window_pool`), the model `fit()` aggregations under `views_baseline/model/models/**`; gated by `tests/test_golden.py` (byte-identity) + `tests/test_pooling.py` |
-
-The distributional models' output is reproducible only because a single seeded `np.random.default_rng` is advanced in a fixed **entity→time→target** order over pandas-derived pools (ADR-011). Re-deriving those pools with numpy changes nothing *if and only if* the entity order, the per-entity tail (last `window_months`) order, and the emitted float dtype are bit-for-bit preserved. A subtle divergence (e.g. numpy sort vs pandas `sort_index` stability, `unique()` ordering, `float64` vs `float32`) produces **different draws with no error signal** — wrong forecasts that pass every structural test. Impact is high (silent forecast incorrectness); likelihood is real during the rewrite; it is **not Tier 1** only because the golden characterization tests (C-29) provide a loud, total catch *if run at every step*. Mitigation: port one model at a time, gate each step on `test_golden.py` + `test_pooling.py` byte-identity, and treat any golden diff as a stop-the-line defect (not a regenerate-the-baseline event) until the change is proven order-preserving.
-
-See also C-29 (the golden tests that gate this), C-30 (their numpy-Generator coupling), C-31 (the DIP migration this executes), C-11/C-25 (the RNG-order reproducibility contract this must preserve).
-
-> **Decision (2026-07-20) — FeatureFrame is float32; golden regenerated once, deliberately.** S5 (the `to_feature_frame` adapter) surfaced that `views_frames.FeatureFrame` is a **float32** container by design (class contract; `coerce_values` casts; no float64 option), while the existing pools and golden tests are float64. Strict float64 byte-identity through a FeatureFrame is therefore impossible. The maintainer chose **FeatureFrame-canonical (float32)** with a **one-time, deliberate** golden regeneration to the platform's real precision (not a maintenance regen). To keep the migration safe despite the regen, the ordering/logic guard is **decoupled from the precision change**: (1) the ported numpy `window_pool` is proven byte-identical to the pandas `window_pool` on a **float64** panel (built directly from the df) — this pins entity order, tail order, and RNG advance independent of dtype (`test_pooling`, permanent); (2) only then is the model source switched to the float32 FeatureFrame and the model-level golden regenerated **once**, with the diff reviewed to confirm it is float32-rounding-only and nothing else. After the flip, `test_golden.py` pins the float32-canonical output and byte-identity holds going forward.
-
-> **Discharged (2026-07-20, PR-2 S6–S10).** The migration landed with the ordering guard intact and **no golden regeneration was actually required**: the distributional golden fixtures use small-integer data (`(t*3+u*7)%9`), which is float32-exact, so routing it through the float32 FeatureFrame is lossless and `test_golden.py` stayed **byte-identical unchanged** — confirming the numpy port preserved entity/tail/RNG order and per-cell logic. The float64 ordering guard (`test_pooling::test_window_pool_arrays_matches_pandas_reference_in_float64`, using non-float32-exact values) independently pins the order/logic. The float32 precision change is therefore invisible on the golden set and only affects non-integer production magnitudes (the accepted trade-off). One deliberate behaviour change shipped alongside: `window_months <= 0` now fails loud (`ValueError`) at fit for all windowing models, replacing the pre-PR-2 accidental KeyError / silent-NaN. Risk retained at Tier 2 as documentation of the precision boundary; the acute trigger (a non-order-preserving rewrite) has passed.
-
-> **Merged (2026-07-20, code-review #60 finding #6).** Two additions from the max-effort review: (1) the `_from_dataframe` code comment `"float64 block ... byte-identity with the pandas path"` (`model/frames/input.py`) is **now false** — `FeatureFrame.from_2d` immediately downcasts to float32, so the whole model layer (production df path included) computes on float32-rounded values; the comment is corrected in WS4. (2) The reach is a **reproducibility**, not merely precision, effect for non-float32-exact targets: `MixtureBaseline`'s global pool `v[v > 0]` and `ParametricHurdleConflictology`'s `pool == 0.0` / `pool > 0` zero-spike split are computed on float32 values, so a value that rounds across the 0 boundary changes the pool contents/size and reindexes the seeded `rng.choice` — the draws diverge from the pre-PR float64 path (still within the accepted FeatureFrame-canonical decision, but broader than "rounding").
-
-> **Re-tiered 2→4 (2026-07-31, strategic review):** the acute non-order-preserving-rewrite trigger has passed — the numpy port merged and `test_golden.py` stayed byte-identical. Retained as documentation of the float32 precision boundary, not a live structural risk; kept Open as a standing boundary note.
+> **Tier lowered to 4 (from 3) — 2026-12-07, `review-rr` strategic.** In this repo the risk is fully mitigated at the single construction seam, with a test. What remains is the views-frames constructor, which belongs to that repo.
 
 ---
 
@@ -225,57 +94,7 @@ See also C-29 (the golden tests that gate this), C-30 (their numpy-Generator cou
 
 **Tier rationale (impact vs. likelihood):** the outcome is a silent, unsignalled substitution of the data path — the pandas branch is byte-identical by design today, so the immediate numeric impact is nil, which keeps this off Tier 1. But it defeats a declared contract without any signal and its trigger is a routine upstream refactor, which is precisely Tier 2 structural fragility. Mitigation would be an explicit presence check plus a log line stating the resolved format.
 
-See also C-44 (the private-API coupling that makes the trigger likely), C-09 (the sibling "enforced by convention only" topology gap). Part of causal cluster **K1 — Frames boundary**.
-
----
-
-### C-40: ADR source-path drift after the epic #47 reorg — eight ADRs cite deleted files, including the model-addition checklist
-
-| Field | Value |
-|-------|-------|
-| ID | C-40 |
-| Tier | 3 |
-| Source | repo-assimilation (2026-09-09) |
-| Trigger | When a contributor follows ADR-012 to add a new baseline model, or runs ADR-013's stated compliance command `grep -n "from views_pipeline_core" views_baseline/model/baseline.py` to verify the coupling contract — both target files deleted by the reorg, so the checklist misdirects and the verification cannot execute |
-| Location | `docs/ADRs/012_model_addition_protocol.md:25,29,164`; `docs/ADRs/013_pipeline_core_coupling.md:27,30,35,38,41,49,143,154,171`; `docs/ADRs/011_rng_determinism_contract.md:138,148,181`; `docs/ADRs/003_authority_of_declarations_over_inference.md:155,157,162,197`; `docs/ADRs/020_views_frames_adapter_and_level_contract.md:28,100`; `docs/ADRs/004_rules_for_evaluation_and_stability.md:175`; `docs/ADRs/018_predictionframe_use_in_views_baseline.md:29`; `docs/ADRs/021_zero_magic_and_explicit_defaults.md:89`; `docs/CICs/ConflictologyModel.md`, `docs/CICs/MixtureBaseline.md`; the missing check in `docs/validate_docs.sh` |
-
-The epic #47 reorg split `views_baseline/model/baseline.py` into `model/models/point/*.py` + `model/models/distributional/*.py` and `model/helpers.py` into `model/grid.py` + `model/frames/{input,output,pooling}.py`, but the ADR corpus was not swept. Eight ADRs and two CICs still give those paths as *current-state prescriptions*, not as history. Two sites are load-bearing rather than cosmetic: **ADR-012** is the authoritative model-addition checklist and its Step 1 reads `**File:** views_baseline/model/baseline.py`, also directing distributional models to "construct `PredictionFrame` objects directly" — the exact practice ADR-020's single-seam decision superseded; and **ADR-013** publishes a grep command against `model/baseline.py` as its compliance verification, so the coupling contract now has no working check. The drift is structurally invisible to the repo's own tooling: `docs/validate_docs.sh` validates header fields, template status, and cross-document links, but never that a **source path cited by a doc exists on disk**. Against a governance ratio of 3.3 lines of prose per line of source, a contributor's most likely first action is to trust the ADR over the tree.
-
-See also C-21 and C-28 (the two prior, now-resolved drift instances — this is the third recurrence, and the first to survive because no check was added when they were closed). Part of causal cluster **K6 — Governance-doc drift**.
-
----
-
-### C-41: `scipy` is an undeclared runtime dependency of the shipped `evaluation` module
-
-| Field | Value |
-|-------|-------|
-| ID | C-41 |
-| Tier | 4 |
-| Source | repo-assimilation (2026-09-09) |
-| Trigger | When `views-evaluation` (or anything else in the pipeline-core dependency tree) stops requiring `scipy` — this package imports it directly while declaring nothing, so the break arrives with no signal from our own metadata. **Not** on install: scipy is supplied transitively today via `views-baseline → views-pipeline-core → views-evaluation (scipy>=1.11,<2)`, verified at 1.15.1/1.17.1 in clean environments. |
-| Location | `views_baseline/evaluation/closeness.py:18` (`from scipy.stats import energy_distance, wasserstein_distance`, module level); `pyproject.toml:31-43` (declares only `numpy`, `views-frames`, `views-pipeline-core`); `views_baseline/model/distributions/__init__.py:11` (docstring claims "numpy + scipy only" for a numpy-only package) |
-
-`evaluation/closeness.py` imports scipy at module level and is packaged into the wheel (`[tool.hatch.build.targets.wheel] packages = ["views_baseline"]` ships all of `views_baseline/`), yet scipy appears in no dependency list. Neither declared dependency supplies it transitively: `views-pipeline-core` declares no scipy requirement, and `views-frames` declares `scipy>=1.11,<2` only under its **`docs` extra**, which a normal install does not pull. The module is not incidental — it is the closeness harness that operationalises ADR-022's "indistinguishable from conflictology" verdict (C2ST / Wasserstein / energy distance) and backs `reports/closeness_experiment/FINDINGS.md`, so the first person to independently re-run the epic #33 evidence from a published wheel is the one who hits it. The failure is currently masked everywhere it would be noticed: the `views_pipeline` conda env has scipy installed, and CI never reaches the test step (C-38). A secondary inaccuracy compounds the confusion: `model/distributions/__init__.py` advertises a scipy dependency for a package whose families are implemented purely in numpy.
-
-See also C-17 (the same failure mode — an undeclared dependency working locally and only surfacing off the dev machine — previously registered for `views-frames` and resolved by declaring it). Part of causal cluster **K7 — Distribution / packaging**.
-
-> **TRIGGER CORRECTED (2026-09-09, #94 review).** The entry claimed the import "raises
-> `ModuleNotFoundError: scipy`" on a clean install because "views-pipeline-core declares no scipy
-> requirement". Directly true, and misleading: `views-baseline -> views-pipeline-core ->
-> views-evaluation` requires `scipy>=1.11,<2.0` (and `views-transformation-library`,
-> `scikit-learn` and `pyod` do too, all reached the same way), so **scipy is installed on any real
-> install of this package** — verified at 1.15.1 in the working env, and `tests/test_closeness.py`
-> passes on it. The stated failure cannot fire on the install path the trigger names, and the
-> "masked because CI never reaches the test step" clause is retired by #90.
->
-> The residual defect is real but different, and smaller: `evaluation/closeness.py` imports scipy
-> **directly** while declaring nothing, so the package depends on a transitive pin it does not
-> control. If views-evaluation drops scipy, this breaks with no signal from our own metadata. That
-> is dependency hygiene (PEP 508: declare what you import), not a live install failure — the tier
-> stays 3 but the trigger becomes "when views-evaluation or pipeline-core stops requiring scipy",
-> not "when anyone installs".
-
-> **Tier lowered to 4 (from 3) — 2026-09-09, `review-rr` strategic.** The stated trigger was falsified — scipy arrives transitively via views-evaluation — leaving declaration hygiene with a remote trigger. Recorded here rather than in the Tier cell: the schema specifies that cell as a bare integer, and prose in it is where retired entries have twice gone unnoticed (C-27).
+See also C-44 (the private-API coupling that makes the trigger likely), C-09 (the sibling "enforced by convention only" topology gap; resolved 2026-12-07 for the pipeline-core rule, #205). Part of causal cluster **K1 — Frames boundary**.
 
 ---
 
@@ -305,11 +124,11 @@ See also C-05 (the broader "index structure assumed, not validated" family, now 
 | Trigger | When views-pipeline-core refactors any underscore-private member of `ForecastingModelManager` — specifically `_data_format`, `_get_cached_frame_path`, `_get_cached_data_path`, or `_resolve_evaluation_sequence_number` — verify views-baseline still runs, because the 449-line manager suite stubs all four and will stay green through the break |
 | Location | `views_baseline/manager/baseline_manager.py:70-72` (`_data_format`, `_get_cached_frame_path()`, `_get_cached_data_path()`), `:97` (`_resolve_evaluation_sequence_number`), `:109-141` (`_model_path.get_latest_model_artifact_path`, `_config_manager.add_config`); mocked at `tests/conftest.py:90-122` (`__new__` bypass + `SimpleNamespace`) |
 
-The manager is the single sanctioned coupling point to views-pipeline-core (ADR-013), but the surface it couples to is **private API**: four underscore-prefixed members of the base `ForecastingModelManager`, none of which carry a stability guarantee. This is a normal cost of the template-method integration and is not itself a defect. What makes it a tracked risk is that the coupling is verified against nothing: `make_manager` constructs the manager through `__new__`, bypassing `__init__` entirely, and attaches hand-built `SimpleNamespace` stand-ins for `_model_path`, `_data_loader`, and `_config_manager` plus a fake `_resolve_evaluation_sequence_number`. The mock, not the dependency, therefore defines the contract — a pipeline-core rename would leave all 248 tests green while production breaks. There is no integration test that instantiates the real base class. Compounding it, CI cannot install pipeline-core at all today (C-38), so even an integration test would not run there.
+The manager is the single sanctioned coupling point to views-pipeline-core (ADR-013), but the surface it couples to is **private API**: four underscore-prefixed members of the base `ForecastingModelManager`, none of which carry a stability guarantee. This is a normal cost of the template-method integration and is not itself a defect. What makes it a tracked risk is that the coupling is verified against nothing: `make_manager` constructs the manager through `__new__`, bypassing `__init__` entirely, and attaches hand-built `SimpleNamespace` stand-ins for `_model_path`, `_data_loader`, and `_config_manager` plus a fake `_resolve_evaluation_sequence_number`. The mock, not the dependency, therefore defines the contract — a pipeline-core rename would leave the whole manager suite green while production breaks. There is no integration test that instantiates the real base class. (A sentence here said CI could not install pipeline-core, C-38; that is no longer true. Removed 2026-12-07.)
 
 > **Fifth member (2026-11-05, #120/#121).** The manager now also overrides `_evaluate_model_artifact_streaming(eval_type, artifact_name, origin_sink)`. Its failure mode differs from the four above: if pipeline-core renames the hook or changes its signature, nothing breaks. The override just stops being called, pipeline-core's default batch-then-emit shim runs instead, and land-scale evaluation OOMs again (C-54). The `test_streaming_*` tests call the override directly, so they stay green through such a rename. **Check on any pipeline-core release that touches `managers/model/model.py`:** `type(manager)._evaluate_model_artifact_streaming.__qualname__` must start with `BaselineForecastingModelManager`. The models session verified exactly this on the pods before the 2026-11-04 runs.
 
-See also C-39 (the specific silent-degradation instance this coupling enables), C-09 (topology rules enforced by convention only), C-13/C-14 (the other cross-repo contracts asserted only from this side). Part of causal cluster **K4 — PredictionFrame-as-sampled ecosystem**.
+See also C-39 (the specific silent-degradation instance this coupling enables), C-09 (topology rules enforced by convention only; resolved 2026-12-07 for the pipeline-core rule, #205), C-13/C-14 (the other cross-repo contracts asserted only from this side). Part of causal cluster **K4 — PredictionFrame-as-sampled ecosystem**.
 
 > **Instance confirmed (2026-09-09, epic #85).** This entry predicted that "the mock, not the
 > dependency, defines the contract." That is what happened, on a different surface than the four
@@ -356,6 +175,8 @@ See also C-40 (the doc corpus that still cites the pre-reorg paths — the same 
 
 See also C-32 (the float64 retention is the byte-identity requirement that makes the pool expensive), C-22 (the same artifact's missing provenance metadata).
 
+> **Trigger fired (2026-12-07, `review-rr` strategic).** Four pgm MixtureBaseline members (eager/faint/gentle/humble_sparrow; configs checked) ran on 2026-12-01 (read). **Discharge:** measure the `.pkl` size from that run, which views-models holds.
+
 ---
 
 ### C-47: `views-baseline` declares support for Python 3.12/3.13 but cannot be installed on either
@@ -372,7 +193,7 @@ See also C-32 (the float64 retention is the byte-identity requirement that makes
 
 The metadata is deliberately **not** narrowed here. What a distribution claims to support is a release decision with downstream visibility, the constraint belongs to a dependency two hops upstream, and narrowing then re-widening `requires-python` across releases is worse than stating the gap once. The CI matrix is narrowed to 3.11 instead, so the pipeline is honestly green rather than permanently two-thirds red — the permanently-red condition being exactly what let C-42/#84 survive five weeks unnoticed.
 
-**Discharge:** when `viewser` drops the `pandas<2` pin (pandas 2.x supports 3.12/3.13), restore the full matrix and confirm. If viewser does not move, narrow `requires-python` and the classifiers at the next release instead. See also C-38 (the prior packaging-claim entry, discharged), C-41 (undeclared `scipy` — the other way this package's dependency metadata is wrong). Part of causal cluster **K7 — Distribution / packaging**.
+**Discharge:** when `viewser` drops the `pandas<2` pin (pandas 2.x supports 3.12/3.13), or when views-pipeline-core drops viewser (retired platform-wide; pipeline-core 3.5.0 still requires `viewser>=6.6.4,<7`, checked 2026-12-07), restore the full matrix and confirm. If viewser does not move, narrow `requires-python` and the classifiers at the next release instead. See also C-38 (the prior packaging-claim entry, discharged), C-41 (undeclared `scipy` — the other way this package's dependency metadata is wrong). Part of causal cluster **K7 — Distribution / packaging**.
 
 ---
 
@@ -428,20 +249,6 @@ What the decision costs, stated plainly so a future reader can re-weigh it: the 
 
 ---
 
-### C-51: the lint gate resolves an unpinned `ruff`, so an upstream release can red every open PR
-
-| Field | Value |
-|-------|-------|
-| ID | C-51 |
-| Tier | 4 |
-| Source | expert-review (2026-09-09, #94 review addendum) |
-| Trigger | When Astral stabilises or changes a rule in the selected `E`/`F`/`W`/`I` sets — every open PR goes red on code that passes locally under the dev-group ruff, with no repo change to bisect |
-| Location | `.github/workflows/run_tests.yml` (`uvx ruff check .`, no version); `pyproject.toml` `[dependency-groups] dev` (`ruff>=0.8`, a floor with no ceiling) |
-
-The lint job deliberately runs project-independently so it stays green when the project cannot resolve — which was the right call while `check` was red, and is why it was the only signal for five weeks. The cost is that it pins nothing: `uvx ruff` takes whatever is newest at job time, which is also a different version than the dev group installs locally. This is the "gate red for a reason nobody re-diagnosed" class the workflow header now spends ten lines apologising for, one layer up. Low tier because the failure is loud, immediate, and fixed by a one-line pin. **Discharge:** pin `uvx ruff@<version>` in step with the dev group.
-
----
-
 ### C-52: the conformance fixture is keyed by algorithm, so broadening its coverage fails its own completeness test
 
 | Field | Value |
@@ -469,6 +276,20 @@ The completeness guard exists so the fixture set cannot silently shrink as the c
 This is the residual that #99 states rather than hides. The 2026-09-09 fixtures were not copies at all — typed from a summary, every one of the seven drifted — and the cost surfaced on 2026-09-17 when pipeline-core rejected all three point baselines (`evaluation_mode='point'` without `aggregate_method`, views-models#477) while the fixture for the same three algorithms passed the same sniffer, because it omitted `evaluation_mode`. #99 replaced them with mechanical copies produced by a documented command, which removes the *typed-from-memory* failure. It cannot remove *staleness*: the copy is correct as of one commit and will lag the next views-models change until the command is re-run. The sniffer test is only as current as the last refresh, and nothing in this repo can tell when that was overtaken.
 
 The obvious remedy — a test that reads views-models at test time — was rejected deliberately: it would run only where views-models is checked out (never in CI), and a guard that runs only on the author's machine is the K8 shape. The correct live check belongs in views-models' `tests/test_runtime_smoke.py`, which already builds this catalog from the real configs and needs only to call the sniffer; that is a views-models issue, not this repo's. Tier 4 because the failure is loud in production (the sniffer names the key), the fix is a paste, and the exposure is one file. **Discharge:** views-models' smoke test runs the sniffer, at which point this copy is a convenience rather than the only cross-repo check. See also C-50 (the `regression_targets`-specific instance of the same limitation), C-52 (the same file's coverage shape). Part of causal cluster **K8 — Guards authored by the guarded**.
+
+---
+
+### C-55: `registry.GENOMES` is one mutable dict of lists shared by the gate, the catalog and the registry
+
+| Field | Value |
+|-------|-------|
+| ID | C-55 |
+| Tier | 4 |
+| Source | pr-review (2026-12-11, #218 code review) |
+| Trigger | When downstream code (a views-models test, a notebook, a sweep script) modifies `ReproducibilityGate.Config.ALGORITHM_GENOMES[name]` or `BaselineModelCatalog.MODEL_GENOMES[name]` in place, e.g. `.append("x")` to validate an extra key — every later `audit_manifest` in that process requires the extra key, and the catalog's `MODEL_GENOMES` changes with it |
+| Location | `views_baseline/model/registry.py` (`GENOMES = {cls.__name__: list(cls.CONFIG_KEYS) ...}`); aliased at `views_baseline/infrastructure/reproducibility_gate.py` (`ALGORITHM_GENOMES = GENOMES`) and `views_baseline/model/catalog.py` (`MODEL_GENOMES = GENOMES`) |
+
+The gate, the catalog and the registry share one dict whose values are lists, so an in-place change by any caller is seen by all of them for the rest of the process. The shape is older than ADR-025 (`MODEL_GENOMES` was already an alias of the gate's dict); deriving the table made it visible. The catalog itself no longer reads `MODEL_GENOMES` (it checks `cls.CONFIG_KEYS`, a tuple), so a mutation now affects the gate's audit, not model construction. No caller mutates it today (checked 2026-12-11: views-models only mentions the dict in config comments). Tier 4: a mutation would fail loudly (`MissingHyperparameterError` names the key), not silently. **Discharge:** if a caller ever needs to mutate it, make the values tuples or hand out a copy; the type is part of the public contract (`dict[str, list[str]]`), so that is a deliberate change. Part of causal cluster **K9**.
 
 ---
 
@@ -547,7 +368,7 @@ The obvious remedy — a test that reads views-models at test time — was rejec
 | ID | D-07 |
 | Source | expert-review (2026-06-25) |
 | Perspectives | Kleppmann / ADR-003 (declare `seed` in the genome and validate it — a reproducibility knob must not silently default), Feathers / Nygard (making it required breaks the ~9 downstream configs that omit `seed` → a config-time outage, C-24 → ship optional-with-default first and coordinate the required change separately), Hickey (both are lesser evils; give the gate an explicit "optional-with-default" notion to dissolve the dilemma) |
-| Resolution | Recommend **optional-with-default now** (forward `seed` + single default), **required-in-genome later** via a coordinated views-baseline + views-models PR pair. See C-10, C-24. |
+| Resolution | **Resolved.** Optional-with-default shipped first; `seed` is now required in every seeded genome (ADR-021; checked 2026-12-07 by `test_every_seeded_model_requires_seed_in_its_genome`). See C-10, C-24. |
 
 ---
 
@@ -558,7 +379,7 @@ The obvious remedy — a test that reads views-models at test time — was rejec
 | ID | D-08 |
 | Source | expert-review (2026-06-25) |
 | Perspectives | Martin / GoF / Ousterhout (the dropped `seed` is a symptom of three hand-maintained parallel param lists — constructor signature ↔ `MODEL_GENOMES` ↔ factory body; the durable fix is the C-19 registration table that makes "audited" and "forwarded" one list), Feathers / Beck + the bounded mandate (patch `seed` now with a param-completeness test; don't balloon into the registry) |
-| Resolution | Recommend **patch + param-completeness test now**; the C-19 registry remains the deferred durable fix (ADR-012 threshold). See C-19, C-10. |
+| Resolution | **Resolved.** Patch + param-completeness test done (#31; seed tests made genome-independent in #208). The C-19 registry half done by epic #209 (ADR-025, 2026-12-11): one registry, `CONFIG_KEYS` on each class. See C-19, C-10. |
 
 ---
 
@@ -569,11 +390,211 @@ The obvious remedy — a test that reads views-models at test time — was rejec
 | ID | D-09 |
 | Source | expert-review (2026-06-25) |
 | Perspectives | Hickey / Kleppmann / Ousterhout (one module-level `DEFAULT_SEED` constant — single source of truth), minimal-diff view (inline `get("seed", 42)` is an acceptable two-line fix) |
-| Resolution | Recommend a single `DEFAULT_SEED` constant — trivial and forecloses C-25. |
+| Resolution | **Resolved.** One `DEFAULT_SEED = 42` in `model/defaults.py` (checked 2026-12-07). |
 
 ---
 
 ## Resolved Concerns
+
+### C-22: Baseline PredictionFrames carry no provenance metadata — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-22 |
+| Resolved | 2026-12-11 |
+| Resolution | **Withdrawn here by the maintainer's decision (2026-12-11):** run identity (data version, model, seed, run id) will be recorded in a standardized run card or run log for every model, owned by views-pipeline-core or views-models, not by each model library. views-baseline will not stamp `FrameMetadata` itself. If the platform's run card later asks the model libraries for something, that is a new requirement, tracked then. |
+| Tier | 4 |
+| Source | pr-review (2026-06-24) |
+| Trigger | When a downstream consumer needs run identity (`model`, `run_type`, `seed`, `run_id`, `data_version`) attached to a baseline forecast — the frames built by `to_prediction_frames` carry an empty `FrameMetadata`, so provenance must be reconstructed from outside the frame |
+| Location | `views_baseline/model/frames/output.py` `to_prediction_frames` — `PredictionFrame(y_pred, index)` is constructed with no `metadata` argument |
+
+`to_prediction_frames` is the single construction chokepoint (ADR-020), which makes it the natural — and only — place to stamp `FrameMetadata` (views-frames v1.4.0 added `run_id`/`data_version`) if downstream ever wants run identity carried on the frame itself. Not required for the #21 migration and not a correctness issue; recorded as an enhancement opportunity that the seam makes trivial to add later. No current consumer requests it.
+
+> **Note (2026-12-07, `review-rr` strategic).** On 2026-11-24 the served data store was rebuilt after UCDP withdrawals, and 16 held run archives were voided, partly because nothing tied their outputs to a data version (read: views-models). The run log is views-models' job, but `data_version` on the frame is one more place that link could live. Tier kept at 4 pending the maintainer's call.
+
+---
+
+### C-19: Output construction scattered across three sites; model addition is modification, not extension (OCP) — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-19 |
+| Resolved | 2026-12-11 |
+| Resolution | Epic #209 (ADR-025): each model class declares `CONFIG_KEYS`; `model/registry.py` holds the one explicit `MODELS` list; the gate's `ALGORITHM_GENOMES` and the catalog's single construction derive from it (the 16 `_get_*` factories and the dispatch dict are gone); the tests read the registry, with one hand-written pin (`EXPECTED_GENOMES`). Adding a model: the class with `CONFIG_KEYS`, its export, one registry line, one pin line, a conformance config (ADR-012). Checked: a planted model with no test edits is picked up by 12 tests and fails only the pin and the conformance fixture, each naming it. |
+| Tier | 3 |
+| Source | expert-review (2026-06-24) |
+| Trigger | When the next model is added: count the files it touches. If a registry was missed and no test caught it, consolidate. Separately, the deferral threshold has passed (see the 2026-12-07 note) and needs a decision. |
+| Location | **Post-reorg (2026-09-09):** `views_baseline/model/catalog.py:24-32` (dispatch dict) + `catalog.py:55-120` (seven `_get_*` factories) + `views_baseline/infrastructure/reproducibility_gate.py:27-41` (`ALGORITHM_GENOMES`) + `views_baseline/model/models/{point,distributional}/__init__.py` (re-export lists) + the `pytest.mark.parametrize` lists in `tests/test_protocol.py`, `tests/test_catalog.py`. **Pre-reorg (historical, files now deleted):** `model/baseline.py:285,402`, `model/helpers.py:136` |
+
+`PredictionFrame` is constructed at three independent sites and #21's location list names only two of them — an omission surface that ships a working point/Conflictology path while `MixtureBaseline` (`baseline.py:402`) breaks. Separately, adding a model is an Open/Closed violation: it requires coordinated edits to the catalog dispatch dict, the genome table, and a `_get_*` factory method (ADR-012 codifies the ritual). Both are the same structural issue — construction and registration logic spread across files instead of localized behind one seam. No correctness impact today beyond the half-migration risk; the cost is maintainability and a recurring edit surface for every platform change and every new model. Mitigation: collapse all frame construction into one boundary adapter (point and sample), and replace the three registries with a single registration table keyed by model name.
+
+See also C-08 (the duplicated lazy import the adapter subsumes), C-16 (the migration that exposes the three sites), D-04.
+
+> **Status (2026-07-19):** the **distributional output-construction / predict-scaffold** half is **resolved**. All four distributional models (`ConflictologyModel`, `MixtureBaseline`, `ParametricConflictology`, `ParametricHurdleConflictology`) now build output through one helper — `helpers.sample_prediction_grid(..., draw_cell)`, the distributional analogue of `build_prediction_frame` — which routes to the single `to_prediction_frames` seam; each `predict()` supplies only a per-cell `draw_cell(cid, target, rng)` closure. Behaviour-identical (byte-identity reproducibility tests, 174/174; ruff clean; `baseline.py` 586→529 LOC). The original half-migration trigger (`MixtureBaseline` old constructor) was already closed by the views-frames epic (ADR-020). **Still deferred:** the three-parallel-registries OCP half (catalog dispatch + `ALGORITHM_GENOMES` + `_get_*` factory) per ADR-012. (tech-debt-cleanup)
+
+> **Re-confirmed (2026-07-20, falsify probe P2):** the PR-1 reorg did not change the OCP posture — `catalog.py` still hardcodes a 7-entry dispatch dict + seven `_get_*` methods, so adding a model remains a modification of existing files plus an `ALGORITHM_GENOMES` edit (not a pure extension). Guarded by `tests/test_falsification_reorg_principles.py::test_ocp_catalog_does_not_hardcode_model_registry` (strict xfail — ratchets when a single registration table replaces the three registries). Consolidation stays deferred per ADR-012 (catalog < ~10 models).
+
+> **Re-confirmed (2026-09-09, repo-assimilation):** the registry count has grown from three sites to **five**. The epic #47 reorg added the per-package re-export lists (`models/point/__init__.py`, `models/distributional/__init__.py`) as a fourth coordinated edit, and the model-parametrized test lists are a fifth; the construction half remains resolved (one `to_prediction_frames` seam). Location field refreshed to post-reorg paths — the pre-reorg paths recorded above are retained as history and are also cited as *current* by eight ADRs (see C-40). Consolidation still deferred per ADR-012.
+
+> **Threshold passed (2026-12-07, `review-rr` strategic).** The deferral was "per ADR-012 (catalog < ~10 models)"; ADR-012 says "Revisit if the catalog grows past ~10 models". The catalog has 16 (checked). Decision due: consolidate the registries, or record that explicit lists are preferred at this size and retire the threshold. Since #208 the shared test lists are checked against the catalog, which removes the silent-omission half of the risk; the edit-in-several-places half remains. Part of causal cluster **K9**.
+
+---
+
+### C-12: `skip_predictions_delivery` config key added without effect analysis — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-12 |
+| Resolved | 2026-12-07 |
+| Resolution | The runtime effect has been understood since 2026-06-04 (the flag controls only the Track-B parquet write). The remaining 'check no consumer reads Track-B parquet' has not been needed in six months, and baseline output is consumed as PredictionFrames (see C-11). Moved 2026-12-07 (`review-rr` strategic). |
+| Tier | 4 |
+| Source | expert-review (2026-06-02) |
+| Trigger | When `skip_predictions_delivery: True` is added to baseline configs per GitHub issue #10 — prediction file delivery may be suppressed in the pipeline-core stage layer, causing downstream consumers to find no output files |
+| Location | GitHub issue #10, `views_pipeline_core/managers/forecasting/stage.py` (delivery logic), `views_pipeline_core/managers/prediction/io.py` (save path) |
+
+Issue #10 requires adding `skip_predictions_delivery: True` to all PredictionFrame baseline configs because pipeline-core's `CoreConfigSniffer` mandates this key when `prediction_format == "prediction_frame"`. However, views-hydranet — the only repo that completed this migration — does not use `skip_predictions_delivery` anywhere in its codebase. The flag's actual effect on baseline's simpler delivery path has not been analyzed. It may suppress the standard prediction file write in `ForecastingStage`, which baseline's ensemble integration may depend on. Adding config keys copied from a sniffer's mandatory list without understanding their runtime effect risks silently disabling file output.
+
+**Status update (review-rr 2026-06-04):** The PFE production roadmap (pipeline-core `2026-06-01_pfe_production_roadmap.md` §4.4) clarifies that `skip_predictions_delivery` controls **only Track B** (the Arrow/parquet write); Track A+ (`.npy` for PF-ensemble consumption) is always written. PR #76 applied `True` to all 9 point-model configs, matching the deployed ranger models. The runtime effect is now understood; residual concern is only confirming no current downstream consumer reads baseline Track-B parquet. Likelihood downgraded; keep open until that consumer check is done.
+
+See also C-11 (related: both concern the PredictionFrame migration's downstream effects).
+
+> **Tier lowered to 4 (from 3) — 2026-09-09, `review-rr` strategic.** The PFE roadmap clarified the runtime effect; the residual is a single downstream-consumer check. Recorded here rather than in the Tier cell: the schema specifies that cell as a bare integer, and prose in it is where retired entries have twice gone unnoticed (C-27).
+
+---
+
+### C-11: Ensemble manager incompatibility untracked in PredictionFrame migration plan — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-11 |
+| Resolved | 2026-12-07 |
+| Resolution | Trigger passed without a break: baselines emit PredictionFrames and the PredictionFrame ensemble consumes them. The chrome_box ensemble of eight baseline members was delivered on 2026-12-01 (read: views-crafdapi and views-models reports). Moved 2026-12-07 (`review-rr` strategic). |
+| Tier | 3 |
+| Source | expert-review (2026-06-02) |
+| Trigger | When baseline models switch to PredictionFrame output (GitHub #8) but the ensemble configuration still uses `EnsembleManager` (DataFrame-only) — ensemble evaluation fails with FileNotFoundError for all baseline constituents because it looks for `.parquet` files and finds `.npy` |
+| Location | `views_baseline/manager/baseline_manager.py` (return types), `views_pipeline_core/managers/ensemble/ensemble.py:82` (DataFrame-only ensemble), `views_pipeline_core/managers/ensemble/prediction_frame_ensemble.py:109` (PF-only ensemble), GitHub issues #8-#11 |
+
+GitHub issues #8–#11 migrate baseline output from DataFrame to PredictionFrame but do not track ensemble manager compatibility as a prerequisite. Pipeline-core has two separate ensemble managers: `EnsembleManager` (works exclusively with `pd.DataFrame`, loads `.parquet` prediction files) and `PredictionFrameEnsembleManager` (works exclusively with `PredictionFrame`, loads `.npy` files). After migration, baseline predictions can only be consumed by the PF ensemble. No issue verifies which ensemble currently consumes baseline outputs or tracks the ensemble config change as a dependency. This is the critical integration point — without it, the migration lands cleanly in views-baseline but breaks the monthly prediction cycle at ensemble evaluation time.
+
+**Status update (review-rr 2026-06-04):** Investigation during the migration established that no ensemble lists any baseline model as a constituent (`models` list) — baselines appear only in `regression_point_baselines`/`regression_sample_baselines` for evaluation benchmarking. The realistic likelihood of a production ensemble break is therefore much lower than first assessed. Prerequisite tracked in GitHub issue #12. Keep open until the migration (PR #15) merges and issue #12 confirms the consuming ensemble's manager/format.
+
+> **Tier lowered to 3 (from 2) — 2026-09-09, `review-rr` strategic.** Its own status note establishes that no ensemble lists any baseline as a constituent, so it did not belong beside C-13 and C-39, neither of which carries a likelihood discount. Recorded here rather than in the Tier cell: the schema specifies that cell as a bare integer, and prose in it is where retired entries have twice gone unnoticed (C-27).
+
+---
+
+### C-32: Byte-identity risk of the PR-2 numpy-on-FeatureFrame migration (silent forecast drift) — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-32 |
+| Resolved | 2026-12-07 |
+| Resolution | Discharged 2026-07-20 (see its notes): the numpy port merged with `test_golden.py` byte-identical. Kept Open since as a 'standing boundary note', which the filing convention does not allow. The float32 boundary is recorded in ADR-019. Moved 2026-12-07 (`review-rr` strategic). |
+| Tier | 4 |
+| Source | falsify (2026-07-20, PR-1 reorg audit — forward risk of the P1 remediation); plan (epic #47 PR-2) |
+| Trigger | When PR-2 S6–S8 (issues #53–#55) rewrite `window_pool` and the point/Mixture/parametric `fit` aggregations from pandas (`groupby(...).tail`, `.xs`, sort order) to numpy-on-FeatureFrame — any change to entity ordering, tail-selection order, or float dtype silently shifts the seeded RNG stream and therefore the sampled `y_pred` |
+| Location | `views_baseline/model/frames/pooling.py` (`window_pool`), the model `fit()` aggregations under `views_baseline/model/models/**`; gated by `tests/test_golden.py` (byte-identity) + `tests/test_pooling.py` |
+
+The distributional models' output is reproducible only because a single seeded `np.random.default_rng` is advanced in a fixed **entity→time→target** order over pandas-derived pools (ADR-011). Re-deriving those pools with numpy changes nothing *if and only if* the entity order, the per-entity tail (last `window_months`) order, and the emitted float dtype are bit-for-bit preserved. A subtle divergence (e.g. numpy sort vs pandas `sort_index` stability, `unique()` ordering, `float64` vs `float32`) produces **different draws with no error signal** — wrong forecasts that pass every structural test. Impact is high (silent forecast incorrectness); likelihood is real during the rewrite; it is **not Tier 1** only because the golden characterization tests (C-29) provide a loud, total catch *if run at every step*. Mitigation: port one model at a time, gate each step on `test_golden.py` + `test_pooling.py` byte-identity, and treat any golden diff as a stop-the-line defect (not a regenerate-the-baseline event) until the change is proven order-preserving.
+
+See also C-29 (the golden tests that gate this), C-30 (their numpy-Generator coupling), C-31 (the DIP migration this executes), C-11/C-25 (the RNG-order reproducibility contract this must preserve).
+
+> **Decision (2026-07-20) — FeatureFrame is float32; golden regenerated once, deliberately.** S5 (the `to_feature_frame` adapter) surfaced that `views_frames.FeatureFrame` is a **float32** container by design (class contract; `coerce_values` casts; no float64 option), while the existing pools and golden tests are float64. Strict float64 byte-identity through a FeatureFrame is therefore impossible. The maintainer chose **FeatureFrame-canonical (float32)** with a **one-time, deliberate** golden regeneration to the platform's real precision (not a maintenance regen). To keep the migration safe despite the regen, the ordering/logic guard is **decoupled from the precision change**: (1) the ported numpy `window_pool` is proven byte-identical to the pandas `window_pool` on a **float64** panel (built directly from the df) — this pins entity order, tail order, and RNG advance independent of dtype (`test_pooling`, permanent); (2) only then is the model source switched to the float32 FeatureFrame and the model-level golden regenerated **once**, with the diff reviewed to confirm it is float32-rounding-only and nothing else. After the flip, `test_golden.py` pins the float32-canonical output and byte-identity holds going forward.
+
+> **Discharged (2026-07-20, PR-2 S6–S10).** The migration landed with the ordering guard intact and **no golden regeneration was actually required**: the distributional golden fixtures use small-integer data (`(t*3+u*7)%9`), which is float32-exact, so routing it through the float32 FeatureFrame is lossless and `test_golden.py` stayed **byte-identical unchanged** — confirming the numpy port preserved entity/tail/RNG order and per-cell logic. The float64 ordering guard (`test_pooling::test_window_pool_arrays_matches_pandas_reference_in_float64`, using non-float32-exact values) independently pins the order/logic. The float32 precision change is therefore invisible on the golden set and only affects non-integer production magnitudes (the accepted trade-off). One deliberate behaviour change shipped alongside: `window_months <= 0` now fails loud (`ValueError`) at fit for all windowing models, replacing the pre-PR-2 accidental KeyError / silent-NaN. Risk retained at Tier 2 as documentation of the precision boundary; the acute trigger (a non-order-preserving rewrite) has passed.
+
+> **Merged (2026-07-20, code-review #60 finding #6).** Two additions from the max-effort review: (1) the `_from_dataframe` code comment `"float64 block ... byte-identity with the pandas path"` (`model/frames/input.py`) is **now false** — `FeatureFrame.from_2d` immediately downcasts to float32, so the whole model layer (production df path included) computes on float32-rounded values; the comment is corrected in WS4. (2) The reach is a **reproducibility**, not merely precision, effect for non-float32-exact targets: `MixtureBaseline`'s global pool `v[v > 0]` and `ParametricHurdleConflictology`'s `pool == 0.0` / `pool > 0` zero-spike split are computed on float32 values, so a value that rounds across the 0 boundary changes the pool contents/size and reindexes the seeded `rng.choice` — the draws diverge from the pre-PR float64 path (still within the accepted FeatureFrame-canonical decision, but broader than "rounding").
+
+> **Re-tiered 2→4 (2026-07-31, strategic review):** the acute non-order-preserving-rewrite trigger has passed — the numpy port merged and `test_golden.py` stayed byte-identical. Retained as documentation of the float32 precision boundary, not a live structural risk; kept Open as a standing boundary note.
+
+---
+
+### C-40: ADR source-path drift after the epic #47 reorg — eight ADRs cite deleted files, including the model-addition checklist — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-40 |
+| Resolved | 2026-12-07 |
+| Resolution | #207: every current-state reference in ADRs 003, 004, 008, 011, 012, 013, 018, 020, 021 and 022 now names the post-reorg file; ADR-012's checklist is rewritten from the files the #178 addition actually touched; ADR-013's coupling inventory is replaced. Remaining old paths are marked as history (ADR-001's move map, ADR-011's original snippets, ADR-020's context). No CICs or README lines named a missing file (checked by script). Residual: no automatic check was added, so a future reorg can drift the docs again; that is how this recurred three times. |
+| Tier | 3 |
+| Source | repo-assimilation (2026-09-09) |
+| Trigger | When a contributor follows ADR-012 to add a new baseline model, or runs ADR-013's stated compliance command `grep -n "from views_pipeline_core" views_baseline/model/baseline.py` to verify the coupling contract — both target files deleted by the reorg, so the checklist misdirects and the verification cannot execute |
+| Location | `docs/ADRs/012_model_addition_protocol.md:25,29,164`; `docs/ADRs/013_pipeline_core_coupling.md:27,30,35,38,41,49,143,154,171`; `docs/ADRs/011_rng_determinism_contract.md:138,148,181`; `docs/ADRs/003_authority_of_declarations_over_inference.md:155,157,162,197`; `docs/ADRs/020_views_frames_adapter_and_level_contract.md:28,100`; `docs/ADRs/004_rules_for_evaluation_and_stability.md:175`; `docs/ADRs/018_predictionframe_use_in_views_baseline.md:29`; `docs/ADRs/021_zero_magic_and_explicit_defaults.md:89`; `docs/CICs/ConflictologyModel.md`, `docs/CICs/MixtureBaseline.md`; the missing check in `docs/validate_docs.sh` |
+
+The epic #47 reorg split `views_baseline/model/baseline.py` into `model/models/point/*.py` + `model/models/distributional/*.py` and `model/helpers.py` into `model/grid.py` + `model/frames/{input,output,pooling}.py`, but the ADR corpus was not swept. Eight ADRs and two CICs still give those paths as *current-state prescriptions*, not as history. Two sites are load-bearing rather than cosmetic: **ADR-012** is the authoritative model-addition checklist and its Step 1 reads `**File:** views_baseline/model/baseline.py`, also directing distributional models to "construct `PredictionFrame` objects directly" — the exact practice ADR-020's single-seam decision superseded; and **ADR-013** publishes a grep command against `model/baseline.py` as its compliance verification, so the coupling contract now has no working check. The drift is structurally invisible to the repo's own tooling: `docs/validate_docs.sh` validates header fields, template status, and cross-document links, but never that a **source path cited by a doc exists on disk**. Against a governance ratio of 3.3 lines of prose per line of source, a contributor's most likely first action is to trust the ADR over the tree.
+
+See also C-21 and C-28 (the two prior, now-resolved drift instances — this is the third recurrence, and the first to survive because no check was added when they were closed). Part of causal cluster **K6 — Governance-doc drift**.
+
+---
+
+### C-51: the lint gate resolves an unpinned `ruff`, so an upstream release can red every open PR — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-51 |
+| Resolved | 2026-12-07 |
+| Resolution | The CI lint step runs `uvx ruff@0.15.0 check .`, and the dev group pins `ruff==0.15.0`, so CI and local lint use the same version (#207). A newer ruff is now a deliberate bump. Note: ruff skips the git-tracked `.py` files under `reports/` because `.gitignore` lists `reports/`; they are research scripts and are not linted (83 errors there under 0.15.0, found by the #208 review). |
+| Tier | 4 |
+| Source | expert-review (2026-09-09, #94 review addendum) |
+| Trigger | When Astral stabilises or changes a rule in the selected `E`/`F`/`W`/`I` sets — every open PR goes red on code that passes locally under the dev-group ruff, with no repo change to bisect |
+| Location | `.github/workflows/run_tests.yml` (`uvx ruff check .`, no version); `pyproject.toml` `[dependency-groups] dev` (`ruff>=0.8`, a floor with no ceiling) |
+
+The lint job deliberately runs project-independently so it stays green when the project cannot resolve — which was the right call while `check` was red, and is why it was the only signal for five weeks. The cost is that it pins nothing: `uvx ruff` takes whatever is newest at job time, which is also a different version than the dev group installs locally. This is the "gate red for a reason nobody re-diagnosed" class the workflow header now spends ten lines apologising for, one layer up. Low tier because the failure is loud, immediate, and fixed by a one-line pin. **Discharge:** pin `uvx ruff@<version>` in step with the dev group.
+
+---
+
+### C-41: `scipy` is an undeclared runtime dependency of the shipped `evaluation` module — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-41 |
+| Resolved | 2026-12-07 |
+| Resolution | scipy is declared in `pyproject.toml` (`scipy>=1.11,<2`), added with MatryoshkaConflictology's knob search (ADR-024); the comment there names `evaluation/closeness.py` too. Found still Open in the #207 debt pass; closed as already fixed. Its secondary defect, the `model/distributions/__init__.py` docstring claiming "numpy + scipy", is corrected to "numpy only" (#207). |
+| Tier | 4 |
+| Source | repo-assimilation (2026-09-09) |
+| Trigger | When `views-evaluation` (or anything else in the pipeline-core dependency tree) stops requiring `scipy` — this package imports it directly while declaring nothing, so the break arrives with no signal from our own metadata. **Not** on install: scipy is supplied transitively today via `views-baseline → views-pipeline-core → views-evaluation (scipy>=1.11,<2)`, verified at 1.15.1/1.17.1 in clean environments. |
+| Location | `views_baseline/evaluation/closeness.py:18` (`from scipy.stats import energy_distance, wasserstein_distance`, module level); `pyproject.toml:31-43` (declares only `numpy`, `views-frames`, `views-pipeline-core`); `views_baseline/model/distributions/__init__.py:11` (docstring claims "numpy + scipy only" for a numpy-only package) |
+
+`evaluation/closeness.py` imports scipy at module level and is packaged into the wheel (`[tool.hatch.build.targets.wheel] packages = ["views_baseline"]` ships all of `views_baseline/`), yet scipy appears in no dependency list. Neither declared dependency supplies it transitively: `views-pipeline-core` declares no scipy requirement, and `views-frames` declares `scipy>=1.11,<2` only under its **`docs` extra**, which a normal install does not pull. The module is not incidental — it is the closeness harness that operationalises ADR-022's "indistinguishable from conflictology" verdict (C2ST / Wasserstein / energy distance) and backs `reports/closeness_experiment/FINDINGS.md`, so the first person to independently re-run the epic #33 evidence from a published wheel is the one who hits it. The failure is currently masked everywhere it would be noticed: the `views_pipeline` conda env has scipy installed, and CI never reaches the test step (C-38). A secondary inaccuracy compounds the confusion: `model/distributions/__init__.py` advertises a scipy dependency for a package whose families are implemented purely in numpy.
+
+See also C-17 (the same failure mode — an undeclared dependency working locally and only surfacing off the dev machine — previously registered for `views-frames` and resolved by declaring it). Part of causal cluster **K7 — Distribution / packaging**.
+
+> **TRIGGER CORRECTED (2026-09-09, #94 review).** The entry claimed the import "raises
+> `ModuleNotFoundError: scipy`" on a clean install because "views-pipeline-core declares no scipy
+> requirement". Directly true, and misleading: `views-baseline -> views-pipeline-core ->
+> views-evaluation` requires `scipy>=1.11,<2.0` (and `views-transformation-library`,
+> `scikit-learn` and `pyod` do too, all reached the same way), so **scipy is installed on any real
+> install of this package** — verified at 1.15.1 in the working env, and `tests/test_closeness.py`
+> passes on it. The stated failure cannot fire on the install path the trigger names, and the
+> "masked because CI never reaches the test step" clause is retired by #90.
+>
+> The residual defect is real but different, and smaller: `evaluation/closeness.py` imports scipy
+> **directly** while declaring nothing, so the package depends on a transitive pin it does not
+> control. If views-evaluation drops scipy, this breaks with no signal from our own metadata. That
+> is dependency hygiene (PEP 508: declare what you import), not a live install failure — the tier
+> stays 3 but the trigger becomes "when views-evaluation or pipeline-core stops requiring scipy",
+> not "when anyone installs".
+
+> **Tier lowered to 4 (from 3) — 2026-09-09, `review-rr` strategic.** The stated trigger was falsified — scipy arrives transitively via views-evaluation — leaving declaration hygiene with a remote trigger. Recorded here rather than in the Tier cell: the schema specifies that cell as a bare integer, and prose in it is where retired entries have twice gone unnoticed (C-27).
+
+---
+
+### C-09: Dependency topology rules enforced by convention only — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-09 |
+| Tier | 3 |
+| Resolved | 2026-12-07 |
+| Resolution | `tests/test_pipeline_core_boundary.py` (#205) parses every module in `views_baseline/` and fails if any module other than `manager/baseline_manager.py` imports `views_pipeline_core`: at module level, inside a function, under `TYPE_CHECKING`, or by name in a string (importlib); a second test imports every other module in a fresh interpreter with `views_pipeline_core` blocked, which also catches a module that imports the manager. Guard audit on PR #206: the mutations that survived the first version are caught. Not caught: a module name built at runtime inside a function body, or `exec`. Residual: the other ADR-002 topology rules (e.g. direction of imports inside `model/`) stay convention-only, apart from the pandas guard (C-36) and the acyclic-import test. |
+| Source | repo-assimilation (2026-06-01) |
+| Trigger | When a contributor adds a module-level `from views_pipeline_core import ...` in any `model/` file — the foundation-layer testability guarantee (ADR-002, ADR-013) is silently broken with no CI feedback |
+| Location | `views_baseline/model/` (entire package — 4 source files) |
+
+(Original narrative, 2026-06-01; superseded by the resolution above.) ADR-002 and ADR-013 define strict dependency topology rules: `model/` must have zero module-level imports from views-pipeline-core. These rules are enforced only by code review. No `import-linter` config, ruff plugin, or CI grep check exists. ADR-013 explicitly notes this as a known gap and suggests a CI lint rule. A single forbidden import would break the foundation-layer testability guarantee — `test_baseline.py`, `test_catalog.py`, and `test_protocol.py` would fail in environments where pipeline-core is absent or broken, and the failure would be attributed to pipeline-core rather than the import violation.
+
+> **Partial mitigation (2026-07-31):** an AST guard now walks all `Import` nodes and fails CI on a runtime `import pandas` in the model layer (C-36 resolution, `tests/test_falsification_reorg_principles.py`) — concrete enforcement of one topology rule. The general “no module-level `views_pipeline_core` import in `model/`” rule remained convention-only (no import-linter). Kept Open then; resolved 2026-12-07 (#205).
+
+---
 
 ### C-02: `_evaluate_sweep` method has no test coverage — RESOLVED
 
@@ -1036,4 +1057,4 @@ Evaluation peak memory was proportional to the number of rolling origins: 64,818
 - **Resolution:** Move to "Resolved Concerns" with resolution date and summary when addressed
 - **Header counts:** Manually maintained — update whenever a concern is added or resolved. `Open + Resolved = Total`; there is no separate Withdrawn count (folded into Resolved, 2026-09-09 — a separate row let a withdrawn entry sit under Open Concerns while the arithmetic still balanced). Guarded by `tests/test_falsification_done_claim.py`.
 - **Status and filing must agree:** an entry whose body declares itself RESOLVED, or whose stated discharge condition is met, belongs in `## Resolved Concerns`. Same guard.
-- **Cross-repo:** This register tracks views-baseline-specific risks only. Entries may reference external code locations (e.g., pipeline-core ensemble managers) when the risk is about baseline's interaction with that code. The root-cause fix may belong in another repo, but the risk to baseline is tracked here. The parent risk for C-59 (filename coupling across engine repos) is tracked in the `views-pipeline-core` register.
+- **Cross-repo:** This register tracks views-baseline-specific risks only. Entries may reference external code locations (e.g., pipeline-core ensemble managers) when the risk is about baseline's interaction with that code. The root-cause fix may belong in another repo, but the risk to baseline is tracked here. (A reference to "C-59" here named an entry that does not exist in this register; removed 2026-12-07.)
