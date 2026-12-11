@@ -1,5 +1,7 @@
 import logging
 
+from views_baseline.model.registry import GENOMES
+
 from .exceptions import MissingHyperparameterError
 
 logger = logging.getLogger(__name__)
@@ -38,36 +40,10 @@ class ReproducibilityGate:
             "level",
         ]
 
-        # Algorithm-specific keys (audited only when the algorithm matches). Each entry must
-        # equal its model class's CONFIG_KEYS, where the keys are explained (ADR-025;
-        # tests/test_model_config_keys.py). #212 derives this table from the classes.
-        ALGORITHM_GENOMES = {
-            "ZeroModel": [],
-            "LocfModel": [],
-            "AverageModel": ["window_months"],
-            "ConflictologyModel": ["window_months", "n_samples", "seed"],
-            "MixtureBaseline": ["window_months", "lambda_mix", "n_samples", "seed"],
-            "ParametricConflictology": [
-                "window_months", "n_samples", "seed", "family", "transform",
-            ],
-            "ParametricHurdleConflictology": [
-                "window_months", "n_samples", "seed", "family", "transform",
-            ],
-            "InterpolatedQuantileConflictology": ["window_months", "n_samples", "seed"],
-            "RollingConflictology": ["window_months", "n_samples", "seed"],
-            "PooledConflictology": ["window_months", "n_samples", "seed", "pool_by"],
-            "RollingPooledConflictology": ["window_months", "n_samples", "seed", "pool_by"],
-            "NeighbourhoodConflictology": ["window_months", "n_samples", "seed", "radius"],
-            "RollingNeighbourhoodConflictology": ["window_months", "n_samples", "seed", "radius"],
-            "KDEConflictology": ["window_months", "n_samples", "seed", "bandwidth"],
-            "EmpiricalKDEMixtureConflictology": [
-                "window_months", "n_samples", "seed", "alpha", "bandwidth",
-            ],
-            "MatryoshkaConflictology": [
-                "n_samples", "seed", "country_column", "backtest_cutoffs", "backtest_horizon",
-                "stability_refits", "dolls",
-            ],
-        }
+        # Algorithm-specific keys (audited only when the algorithm matches): each model's
+        # CONFIG_KEYS, collected in model/registry.py (ADR-025). The keys are explained on the
+        # model classes. This is the same object as BaselineModelCatalog.MODEL_GENOMES.
+        ALGORITHM_GENOMES = GENOMES
 
         @staticmethod
         def audit_manifest(config: dict) -> None:
