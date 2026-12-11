@@ -20,11 +20,12 @@ import inspect
 import numpy as np
 import pandas as pd
 import pytest
+from conftest import model_test_config
 
 from views_baseline.infrastructure.reproducibility_gate import ReproducibilityGate
 from views_baseline.model.catalog import BaselineModelCatalog
 from views_baseline.model.defaults import DEFAULT_SEED
-from views_baseline.model.models import distributional, point
+from views_baseline.model.registry import MODELS
 
 _PARTITION = {"test": (493, 540)}
 
@@ -41,23 +42,21 @@ def _df():
 # Every catalogued model whose class takes a `seed`, so that a new seeded model is tested here
 # without anyone having to add it (#207). Read from the classes, not from the genome table:
 # whether the genome lists `seed` is one of the things checked below.
-_CATALOGUED = BaselineModelCatalog(config={}, partition_dict={}, loa="pgm").list_models()
-_CLASSES = {name: getattr(distributional, name, None) or getattr(point, name)
-            for name in _CATALOGUED}
-_SEEDED = [name for name, cls in _CLASSES.items()
+_SEEDED = [cls.__name__ for cls in MODELS
            if "seed" in inspect.signature(cls.__init__).parameters]
 _SEED = 7919  # a value no factory would plausibly hard-code
 
-# Keys one model needs that the shared config cannot give every model.
-_EXTRA = {
-    "ParametricConflictology": {"family": "nb", "transform": "none"},
-    "ParametricHurdleConflictology": {"family": "gamma", "transform": "none"},
-}
 
-
-
-def test_the_seeded_list_is_not_empty():
-    assert len(_SEEDED) >= 10, f"found only {_SEEDED}: the class lookup is broken"
+def test_every_distributional_model_is_seeded_and_no_point_model_is():
+    """Sampling models draw, so each takes a seed; point models do not. A model that stops
+    taking a seed would otherwise drop out of every test below without a word."""
+    distributional = {cls.__name__ for cls in MODELS
+                      if cls.__module__.startswith("views_baseline.model.models.distributional")}
+    assert distributional, "no distributional models found"
+    assert set(_SEEDED) == distributional, (
+        f"distributional but unseeded: {sorted(distributional - set(_SEEDED))}; "
+        f"seeded but not distributional: {sorted(set(_SEEDED) - distributional)}"
+    )
 
 
 @pytest.mark.parametrize("algo", _SEEDED)
@@ -69,23 +68,7 @@ def test_every_seeded_model_requires_seed_in_its_genome(algo):
     )
 
 def _catalog(seed, algo):
-    cfg = {
-        "regression_targets": ["y1"],
-        "window_months": 6,
-        "n_samples": 16,
-        "lambda_mix": 0.5,
-        "bandwidth": 1.0,
-        "alpha": 0.5,
-        "country_column": "c_id",
-        "pool_by": "map",
-        "radius": 1,
-        "backtest_cutoffs": 1,
-        "backtest_horizon": 6,
-        "stability_refits": False,
-        "dolls": ["cell", "near", "country", "map"],
-        "seed": seed,
-        **_EXTRA.get(algo, {}),
-    }
+    cfg = model_test_config(algo, seed=seed)
     return BaselineModelCatalog(config=cfg, partition_dict=_PARTITION, loa="pgm")
 
 
@@ -127,16 +110,8 @@ def test_different_seed_produces_different_output(algo):
 @pytest.mark.parametrize("algo", _SEEDED)
 def test_catalog_requires_seed(algo):
     """ADR-021: the catalog must NOT silently default seed — a config without it fails loud."""
-    cfg = {
-        "regression_targets": ["y1"], "window_months": 6, "n_samples": 8, "lambda_mix": 0.5,
-        "bandwidth": 1.0,
-        "alpha": 0.5,
-        "country_column": "c_id", "pool_by": "map", "radius": 1, "backtest_cutoffs": 1,
-        "backtest_horizon": 6,
-        "stability_refits": False,
-        "dolls": ["cell", "near", "country", "map"],
-        **_EXTRA.get(algo, {}),
-    }
+    cfg = model_test_config(algo)
+    del cfg["seed"]
     cat = BaselineModelCatalog(config=cfg, partition_dict=_PARTITION, loa="pgm")
     with pytest.raises(ValueError, match="seed"):
         cat.get_model(algo)
