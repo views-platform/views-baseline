@@ -603,23 +603,6 @@ def test_catalog_missing_required_key_raises(partition_dict, targets):
         catalog.get_model("AverageModel")
 
 
-def test_catalog_list_models(partition_dict, targets):
-    from views_baseline.model.catalog import BaselineModelCatalog
-
-    config = {"regression_targets": targets}
-    catalog = BaselineModelCatalog(config=config, partition_dict=partition_dict, loa="pgm")
-    names = catalog.list_models()
-    expected = {
-        "ZeroModel", "LocfModel", "AverageModel", "ConflictologyModel", "MixtureBaseline",
-        "ParametricConflictology", "ParametricHurdleConflictology",
-        "InterpolatedQuantileConflictology", "KDEConflictology",
-        "EmpiricalKDEMixtureConflictology", "RollingConflictology", "PooledConflictology",
-        "RollingPooledConflictology", "MatryoshkaConflictology",
-        "NeighbourhoodConflictology", "RollingNeighbourhoodConflictology",
-    }
-    assert set(names) == expected
-
-
 # -----------------------------------------------------------------------
 # Red team: degenerate parameter tests
 # -----------------------------------------------------------------------

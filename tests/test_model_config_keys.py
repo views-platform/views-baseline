@@ -16,18 +16,27 @@ import inspect
 
 import pytest
 
-from views_baseline.model.catalog import BaselineModelCatalog
+from views_baseline.model.registry import MODELS
 
 _UNIVERSAL = {"self", "targets", "partition_dict", "loa"}
-_NAMES = BaselineModelCatalog(config={}, partition_dict={}, loa="pgm").list_models()
+_CLASSES = {cls.__name__: cls for cls in MODELS}
+_NAMES = list(_CLASSES)
 
 
 def _class(name):
-    for package in ("distributional", "point"):
-        module = importlib.import_module(f"views_baseline.model.models.{package}")
-        if hasattr(module, name):
-            return getattr(module, name)
-    raise AssertionError(f"{name} is catalogued but not exported from model.models")
+    return _CLASSES[name]
+
+
+def test_every_exported_model_class_is_registered():
+    """A class exported from model.models but missing from registry.MODELS would be
+    importable yet unreachable through the catalog (ADR-025, #213)."""
+    exported = set()
+    for package in ("point", "distributional"):
+        exported |= set(importlib.import_module(f"views_baseline.model.models.{package}").__all__)
+    assert exported == set(_NAMES), (
+        f"exported but not registered: {sorted(exported - set(_NAMES))}; "
+        f"registered but not exported: {sorted(set(_NAMES) - exported)}"
+    )
 
 
 def test_every_catalogued_model_is_checked():
