@@ -142,6 +142,17 @@ def _check_dolls(dolls) -> list[str]:
 class MatryoshkaConflictology:
     """See the module docstring, ADR-024 and docs/CICs/MatryoshkaConflictology.md."""
 
+    # The config keys the catalog passes to this constructor, beyond targets, partition_dict
+    # and loa (ADR-025). The gate requires each of them (ADR-021).
+    # No window: the history is all the data passed, at least 120 months before the earliest
+    # backtest cutoff (ADR-024). The dolls' definitions, radius, size classes, knob limits and
+    # search settings are fixed by the ADR, not configured; `dolls` (#153) picks which dolls
+    # to use.
+    CONFIG_KEYS: tuple[str, ...] = (
+        "n_samples", "seed", "country_column", "backtest_cutoffs", "backtest_horizon",
+        "stability_refits", "dolls",
+    )
+
     distributional = True
 
     def __init__(

@@ -38,44 +38,31 @@ class ReproducibilityGate:
             "level",
         ]
 
-        # Algorithm-specific keys (audited only when the algorithm matches).
+        # Algorithm-specific keys (audited only when the algorithm matches). Each entry must
+        # equal its model class's CONFIG_KEYS, where the keys are explained (ADR-025;
+        # tests/test_model_config_keys.py). #212 derives this table from the classes.
         ALGORITHM_GENOMES = {
             "ZeroModel": [],
             "LocfModel": [],
             "AverageModel": ["window_months"],
             "ConflictologyModel": ["window_months", "n_samples", "seed"],
             "MixtureBaseline": ["window_months", "lambda_mix", "n_samples", "seed"],
-            # Parametric climatology (ADR-022): `family` and `transform` join `seed` as
-            # required, audited reproducibility keys — no magic defaults (ADR-021).
             "ParametricConflictology": [
                 "window_months", "n_samples", "seed", "family", "transform",
             ],
             "ParametricHurdleConflictology": [
                 "window_months", "n_samples", "seed", "family", "transform",
             ],
-            # Smoothed climatology (ADR-023): B has no tuning key; its plotting position
-            # is its definition, not a parameter.
             "InterpolatedQuantileConflictology": ["window_months", "n_samples", "seed"],
-            # Conflictology with its window ending at each rolling origin (#126, ADR-024).
             "RollingConflictology": ["window_months", "n_samples", "seed"],
-            # Conflictology pooled over an area (#151): `pool_by` names the area column, or
-            # "map" for every cell. Required, no default (ADR-021).
             "PooledConflictology": ["window_months", "n_samples", "seed", "pool_by"],
             "RollingPooledConflictology": ["window_months", "n_samples", "seed", "pool_by"],
-            # Conflictology pooled over a disc of cells (#178): `radius` in grid cells, an
-            # integer >= 0 (5 is Matryoshka's near doll). Required, no default (ADR-021).
             "NeighbourhoodConflictology": ["window_months", "n_samples", "seed", "radius"],
             "RollingNeighbourhoodConflictology": ["window_months", "n_samples", "seed", "radius"],
-            # C: `bandwidth` is a number (count units) or "sj" / "silverman"; no default.
             "KDEConflictology": ["window_months", "n_samples", "seed", "bandwidth"],
-            # E: `alpha` in [0, 1] is the weight on C; `bandwidth` is C's.
             "EmpiricalKDEMixtureConflictology": [
                 "window_months", "n_samples", "seed", "alpha", "bandwidth",
             ],
-            # ADR-024: no window; the history is all the data passed (at least 120 months
-            # before the earliest backtest cutoff). The doll definitions, radius, size classes,
-            # knob limits and search settings are fixed by the ADR, not configured.
-            # `dolls` (#153): which dolls to use, e.g. all four; required, no default (ADR-021).
             "MatryoshkaConflictology": [
                 "n_samples", "seed", "country_column", "backtest_cutoffs", "backtest_horizon",
                 "stability_refits", "dolls",
