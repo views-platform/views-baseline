@@ -14,6 +14,10 @@ if TYPE_CHECKING:
 
 
 class ConflictologyModel:
+    # The config keys the catalog passes to this constructor, beyond targets, partition_dict
+    # and loa (ADR-025). The gate requires each of them (ADR-021).
+    CONFIG_KEYS = ("window_months", "n_samples", "seed")
+
     distributional = True
 
     #: The name in errors, logs and output frames; each subclass sets its own.

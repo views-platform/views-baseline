@@ -22,6 +22,10 @@ logger = logging.getLogger(__name__)
 
 
 class AverageModel:
+    # The config keys the catalog passes to this constructor, beyond targets, partition_dict
+    # and loa (ADR-025). The gate requires each of them (ADR-021).
+    CONFIG_KEYS = ("window_months",)
+
     def __init__(self, targets: list[str], window_months: int, partition_dict: dict, loa: str):
         """
         Baseline model that carries forward the average of the last window_months months

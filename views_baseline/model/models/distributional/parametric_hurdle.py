@@ -34,6 +34,12 @@ class ParametricHurdleConflictology:
     clamped (`EMIT_LOG_CEIL`). Mirrors Vesco et al. 2026's RVI mixture (spike-at-0 here).
     """
 
+    # The config keys the catalog passes to this constructor, beyond targets, partition_dict
+    # and loa (ADR-025). The gate requires each of them (ADR-021).
+    # `family` and `transform` join `seed` as required, audited keys; no magic defaults
+    # (ADR-021, ADR-022).
+    CONFIG_KEYS = ("window_months", "n_samples", "seed", "family", "transform")
+
     distributional = True
 
     def __init__(

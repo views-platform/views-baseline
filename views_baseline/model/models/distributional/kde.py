@@ -226,6 +226,11 @@ class KDEConflictology:
     the window's share of 1s, more so for larger ``h``.
     """
 
+    # The config keys the catalog passes to this constructor, beyond targets, partition_dict
+    # and loa (ADR-025). The gate requires each of them (ADR-021).
+    # `bandwidth` is a number (count units) or "sj" / "silverman" (ADR-023).
+    CONFIG_KEYS = ("window_months", "n_samples", "seed", "bandwidth")
+
     distributional = True
 
     def __init__(

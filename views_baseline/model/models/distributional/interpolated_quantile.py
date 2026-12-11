@@ -39,6 +39,11 @@ class InterpolatedQuantileConflictology:
     them, and are counted in one WARN per `predict()`.
     """
 
+    # The config keys the catalog passes to this constructor, beyond targets, partition_dict
+    # and loa (ADR-025). The gate requires each of them (ADR-021).
+    # No tuning key: the plotting position is the definition, not a parameter (ADR-023).
+    CONFIG_KEYS = ("window_months", "n_samples", "seed")
+
     distributional = True
 
     def __init__(

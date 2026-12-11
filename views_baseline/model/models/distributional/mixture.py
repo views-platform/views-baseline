@@ -16,6 +16,10 @@ if TYPE_CHECKING:
 
 
 class MixtureBaseline:
+    # The config keys the catalog passes to this constructor, beyond targets, partition_dict
+    # and loa (ADR-025). The gate requires each of them (ADR-021).
+    CONFIG_KEYS = ("window_months", "lambda_mix", "n_samples", "seed")
+
     distributional = True
 
     def __init__(
