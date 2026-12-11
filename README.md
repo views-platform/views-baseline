@@ -186,7 +186,7 @@ EmpiricalKDEMixtureConflictology(targets, window_months, partition_dict, loa, n_
 
 ## Model Catalog
 
-The `BaselineModelCatalog` provides a factory for instantiating models based on config:
+The `BaselineModelCatalog` builds any registered model from a config. The models are listed once, in `views_baseline/model/registry.py`; each class declares the config keys it takes as `CONFIG_KEYS` (ADR-025). To add a model, follow the checklist in ADR-012.
 
 ```python
 from views_baseline.model.catalog import BaselineModelCatalog

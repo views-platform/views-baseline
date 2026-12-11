@@ -3,13 +3,13 @@
 **Date:** 2026-03-13
 **Owner:** Project maintainers
 **Status:** Active
-**Related ADRs:** ADR-001, ADR-006, ADR-009
+**Related ADRs:** ADR-001, ADR-006, ADR-009, ADR-025 (one model registry; updated 2026-12-11, epic #209)
 
 ---
 
 ## Purpose
 
-`BaselineModelCatalog` is a factory that translates a flat configuration dictionary into a fully instantiated (but unfitted) baseline model object. It centralises the mapping from model names to constructor calls, performs genome-based validation of required configuration keys before instantiation, and provides a single authoritative registry of available baseline models. This separates the concerns of "which model to build" from both the model classes themselves and the manager that drives the training pipeline.
+`BaselineModelCatalog` is a factory that translates a flat configuration dictionary into a fully instantiated (but unfitted) baseline model object. It builds every model the same way from the one explicit list in `model/registry.py` (ADR-025), and checks that the model's required configuration keys (its `CONFIG_KEYS`) are present before instantiation. It holds no list of models of its own. This separates the concerns of "which model to build" from both the model classes themselves and the manager that drives the training pipeline.
 
 ---
 
@@ -24,23 +24,15 @@
 
 ## Responsibilities and Guarantees
 
-- **`__init__(config, partition_dict, loa)`**: Stores all three arguments. Constructs the `self.models` dispatch dict mapping model name strings to private factory methods.
+- **`__init__(config, partition_dict, loa)`**: Stores all three arguments.
 - **`get_model(model_name)`**:
-  1. Raises `ValueError` if `model_name` is not in `self.models`, with a message listing available names.
-  2. Raises `ValueError` listing all missing required keys if any key from `MODEL_GENOMES[model_name]` is absent from `self.config`.
-  3. Calls the appropriate factory method and returns the instantiated model.
-- **`list_models()`**: Returns a list of all registered model name strings.
-- **`MODEL_GENOMES`** is a class-level dict mapping each model name to the list of config keys that must be present for that model. All model-specific parameters are required and must be explicitly declared in the model's `config_hyperparameters.py` in views-models. No defaults are applied by factory methods.
+  1. Finds the class named `model_name` in `registry.MODELS`; raises `ValueError` listing the available names if there is none.
+  2. Raises `ValueError` listing all missing required keys if any key in the class's `CONFIG_KEYS` is absent from `self.config`.
+  3. Returns `cls(targets=self.targets, partition_dict=..., loa=..., **{k: self.config[k] for k in cls.CONFIG_KEYS})`. No defaults are applied; every model is built this one way.
+- **`list_models()`**: The names of `registry.MODELS`, in that order.
+- **`MODEL_GENOMES`**: Class attribute; the same object as `registry.GENOMES` and `ReproducibilityGate.Config.ALGORITHM_GENOMES`, mapping each model name to its `CONFIG_KEYS` as a list. All model-specific parameters must be declared in the model's `config_hyperparameters.py` in views-models.
 
-**Genome contents:**
-
-| Model | Required keys |
-|---|---|
-| `ZeroModel` | (none) |
-| `LocfModel` | (none) |
-| `AverageModel` | `"window_months"` |
-| `ConflictologyModel` | `"window_months"`, `"n_samples"` |
-| `MixtureBaseline` | `"window_months"`, `"lambda_mix"`, `"n_samples"` |
+**Required keys per model:** each model class's `CONFIG_KEYS` (see that model's CIC). The full table is pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 
 ---
 
@@ -77,10 +69,10 @@ The catalog stores a reference to `config` (not a copy). Mutations to `config` a
 
 ## Boundaries and Interactions
 
-- **Imports:** `ZeroModel`, `LocfModel`, `AverageModel` from `views_baseline.model.models.point`, and `ConflictologyModel`, `MixtureBaseline`, `ParametricConflictology`, `ParametricHurdleConflictology` from `views_baseline.model.models.distributional`.
+- **Imports:** only `MODELS` and `GENOMES` from `views_baseline.model.registry` (ADR-025). It does not import the gate or any model class directly; `tests/test_falsification_reorg_principles.py::test_ocp_catalog_does_not_hardcode_model_registry` enforces that.
 - **Imported by:** `BaselineForecastingModelManager._setup_model_and_data()`.
-- **No external runtime dependencies** beyond the seven model classes.
-- The config key `"window_months"` maps directly to the constructor parameter `window_months` for all models that use it.
+- **No external runtime dependencies** beyond the registered model classes.
+- Every config key maps to the constructor parameter of the same name (`tests/test_model_config_keys.py`).
 
 ---
 
@@ -156,7 +148,10 @@ Files: `tests/test_catalog.py` and `tests/test_baseline.py` (the `list_models` c
 
 | Test | File | What it verifies |
 |---|---|---|
-| `test_catalog_lists_all_models` | `test_catalog.py` | `list_models()` returns all seven expected names. |
+| `test_catalog_lists_all_models` | `test_catalog.py` | `list_models()` includes the expected names. |
+| `test_catalog_forwards_all_config_params` | `test_catalog.py` | For every registered model, each config-supplied constructor parameter arrives with its value. |
+| `test_the_catalog_lists_exactly_the_registry_in_its_order` and others | `test_registry.py` | The catalog lists, builds and drops exactly what the registry holds; gate and catalog share `registry.GENOMES`. |
+| `test_ocp_catalog_does_not_hardcode_model_registry` | `test_falsification_reorg_principles.py` | `catalog.py` imports only the registry and names no model. |
 | `test_catalog_returns_zero_model` | `test_catalog.py` | `get_model("ZeroModel")` returns correct type; `targets`, `partition_dict`, `loa` are wired correctly. |
 | `test_catalog_returns_locf_model` | `test_catalog.py` | Same structural check for `LocfModel`. |
 | `test_catalog_returns_average_model` | `test_catalog.py` | `window_months` wired from `config["window_months"]`. |
@@ -169,13 +164,12 @@ Files: `tests/test_catalog.py` and `tests/test_baseline.py` (the `list_models` c
 | `test_catalog_get_average_model` | `test_baseline.py` | `window_months` wired from `config["window_months"]`. |
 | `test_catalog_unknown_model_raises` | `test_baseline.py` | Error message contains the unknown name. |
 | `test_catalog_missing_required_key_raises` | `test_baseline.py` | `"window_months"` appears in error message when missing for `AverageModel`. |
-| `test_catalog_list_models` | `test_baseline.py` | Set of returned names matches the seven expected models. |
 
 ---
 
 ## Evolution Notes
 
-- To add a new model, register it in both `MODEL_GENOMES` and `self.models`, and add a `_get_*` factory method. All model-specific parameters must be listed in `MODEL_GENOMES` — the catalog does not apply defaults.
+- To add a new model, follow ADR-012: give the class `CONFIG_KEYS`, export it, and add it to `registry.MODELS`. The catalog needs no change (ADR-025, 2026-12-11). Before that, each model needed a `MODEL_GENOMES` entry, a `self.models` entry and a `_get_*` factory.
 - ~~If `"targets"` should also be validated…~~ **Done (#85):** `regression_targets` and `level` are declared in `CORE_GENOME`, so both are audited by `audit_manifest` before the catalog is constructed.
 
 ---

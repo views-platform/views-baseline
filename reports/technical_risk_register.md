@@ -4,10 +4,10 @@
 |-------------------|--------------------------------------|
 | Project           | views-baseline                       |
 | Owner             | Project maintainers                  |
-| Last Updated      | 2026-12-07                           |
-| Total Concerns    | 54                                   |
+| Last Updated      | 2026-12-11                           |
+| Total Concerns    | 55                                   |
 | Open Concerns     | 15                                   |
-| Resolved Concerns | 39 (incl. 1 withdrawn — C-27)         |
+| Resolved Concerns | 40 (incl. 1 withdrawn — C-27)         |
 | Last Review       | 2026-12-07 (`review-rr` strategic)    |
 
 ---
@@ -33,7 +33,7 @@ isolation.
 
 | Cluster | Root cause | Entries | Status |
 |---------|-----------|---------|--------|
-| K1 — Frames boundary (DIP/SDP) | Model layer coupled to concrete platform data types; no baseline-owned seam | C-16, C-08, C-31, C-19, C-05, C-18, C-39 | Seam resolved (ADR-019/020). Open: C-39 (manager-side format dispatch can silently bypass the frame path). C-19's registry half moved to K9 |
+| K1 — Frames boundary (DIP/SDP) | Model layer coupled to concrete platform data types; no baseline-owned seam | C-16, C-08, C-31, C-19, C-05, C-18, C-39 | Seam resolved (ADR-019/020). Open: C-39 (manager-side format dispatch can silently bypass the frame path). C-19's registry half resolved via K9 (epic #209) |
 | K2 — numpy-port byte-identity (epic #47) | pandas→numpy rewrite risking silent forecast drift + weak guard tests | C-32, C-33, C-34, C-35, C-36, C-37, C-29, C-30 | **Closed** (C-32 moved to Resolved 2026-12-07) |
 | K3 — Seed / reproducibility | Seed not wired; determinism-only tests | C-10, C-24, C-25, C-29 | **Closed** (ADR-021, #31); D-07/D-09 resolved; seed tests made genome-independent (#208) |
 | K4 — PredictionFrame-as-sampled ecosystem | Platform treats PF as inherently distributional; point models don't fit | C-11, C-13, C-14, C-20 | C-11, C-14 resolved. Open: C-13 (pipeline-core) and C-20 (views-frames), both external |
@@ -41,7 +41,7 @@ isolation.
 | K6 — Cross-references are prose, not assertions | Nothing checks that a path cited by a doc, ADR or register entry still exists — so every rename silently invalidates the artifacts describing it | C-21, C-28, C-40 | No open entries (C-40 resolved 2026-12-07, #207). **Root cause untouched:** still no path check, so a fourth recurrence is possible |
 | K8 — Guards authored by the guarded | A guard is written by the author of the thing it guards, against that author's model of failure — so it encodes the same blind spot and cannot fire on it | C-44, C-50, C-52, C-53 | Open. Confirmed again 2026-12-07: clean-context guard audits found 7 survivors in #206 and 5 in #208, all fixed. `/falsify guard` now runs on every PR in the maintainer's Claude sessions; nothing makes it routine for other contributors |
 | K7 — Distribution / packaging | Dependency declaration and installability | C-38, C-17, C-41, C-47 | Open: C-47 only (3.12/3.13 not installable; cause is viewser via pipeline-core) |
-| K9 — Deferral past its threshold | A deferral tied to a size threshold is not re-examined when the threshold is crossed | C-19 | Open: catalog at 16 models against ADR-012's ~10; decision due (2026-12-07) |
+| K9 — Deferral past its threshold | A deferral tied to a size threshold is not re-examined when the threshold is crossed | C-19, C-55 | **Closed 2026-12-11.** C-19 resolved by epic #209 (ADR-025) the week the review named it. C-55 (shared mutable genome dict, T4) is the residual |
 
 ---
 
@@ -60,30 +60,6 @@ isolation.
 `_aggregate_prediction_frames()` performs raw `np.concatenate(axis=1)` for the `concat` method without checking that all constituent PredictionFrames have the same number of samples. A point model PF with shape `(N, 1)` concatenated with three 64-sample PFs produces `(N, 193)` where the point model contributes 0.5% of samples — statistically negligible but appearing as a full ensemble member. Downstream CRPS and calibration metrics are computed on this lopsided distribution, producing valid-looking but misleading results. The `arithmetic_mean` path is accidentally stricter (`np.stack` fails on shape mismatch). The older DataFrame-based `AggregationModule` (`aggregator.py:365-444`) has weighted resampling that handles heterogeneous counts correctly, but PFE lacks this. Currently theoretical — no mixed ensemble exists and baselines serve only as evaluation benchmarks, not ensemble constituents — but the guard should exist regardless.
 
 See also C-11 (related: both concern the PredictionFrame migration's interaction with ensemble infrastructure).
-
----
-
-### C-19: Output construction scattered across three sites; model addition is modification, not extension (OCP)
-
-| Field | Value |
-|-------|-------|
-| ID | C-19 |
-| Tier | 3 |
-| Source | expert-review (2026-06-24) |
-| Trigger | When the next model is added: count the files it touches. If a registry was missed and no test caught it, consolidate. Separately, the deferral threshold has passed (see the 2026-12-07 note) and needs a decision. |
-| Location | **Post-reorg (2026-09-09):** `views_baseline/model/catalog.py:24-32` (dispatch dict) + `catalog.py:55-120` (seven `_get_*` factories) + `views_baseline/infrastructure/reproducibility_gate.py:27-41` (`ALGORITHM_GENOMES`) + `views_baseline/model/models/{point,distributional}/__init__.py` (re-export lists) + the `pytest.mark.parametrize` lists in `tests/test_protocol.py`, `tests/test_catalog.py`. **Pre-reorg (historical, files now deleted):** `model/baseline.py:285,402`, `model/helpers.py:136` |
-
-`PredictionFrame` is constructed at three independent sites and #21's location list names only two of them — an omission surface that ships a working point/Conflictology path while `MixtureBaseline` (`baseline.py:402`) breaks. Separately, adding a model is an Open/Closed violation: it requires coordinated edits to the catalog dispatch dict, the genome table, and a `_get_*` factory method (ADR-012 codifies the ritual). Both are the same structural issue — construction and registration logic spread across files instead of localized behind one seam. No correctness impact today beyond the half-migration risk; the cost is maintainability and a recurring edit surface for every platform change and every new model. Mitigation: collapse all frame construction into one boundary adapter (point and sample), and replace the three registries with a single registration table keyed by model name.
-
-See also C-08 (the duplicated lazy import the adapter subsumes), C-16 (the migration that exposes the three sites), D-04.
-
-> **Status (2026-07-19):** the **distributional output-construction / predict-scaffold** half is **resolved**. All four distributional models (`ConflictologyModel`, `MixtureBaseline`, `ParametricConflictology`, `ParametricHurdleConflictology`) now build output through one helper — `helpers.sample_prediction_grid(..., draw_cell)`, the distributional analogue of `build_prediction_frame` — which routes to the single `to_prediction_frames` seam; each `predict()` supplies only a per-cell `draw_cell(cid, target, rng)` closure. Behaviour-identical (byte-identity reproducibility tests, 174/174; ruff clean; `baseline.py` 586→529 LOC). The original half-migration trigger (`MixtureBaseline` old constructor) was already closed by the views-frames epic (ADR-020). **Still deferred:** the three-parallel-registries OCP half (catalog dispatch + `ALGORITHM_GENOMES` + `_get_*` factory) per ADR-012. (tech-debt-cleanup)
-
-> **Re-confirmed (2026-07-20, falsify probe P2):** the PR-1 reorg did not change the OCP posture — `catalog.py` still hardcodes a 7-entry dispatch dict + seven `_get_*` methods, so adding a model remains a modification of existing files plus an `ALGORITHM_GENOMES` edit (not a pure extension). Guarded by `tests/test_falsification_reorg_principles.py::test_ocp_catalog_does_not_hardcode_model_registry` (strict xfail — ratchets when a single registration table replaces the three registries). Consolidation stays deferred per ADR-012 (catalog < ~10 models).
-
-> **Re-confirmed (2026-09-09, repo-assimilation):** the registry count has grown from three sites to **five**. The epic #47 reorg added the per-package re-export lists (`models/point/__init__.py`, `models/distributional/__init__.py`) as a fourth coordinated edit, and the model-parametrized test lists are a fifth; the construction half remains resolved (one `to_prediction_frames` seam). Location field refreshed to post-reorg paths — the pre-reorg paths recorded above are retained as history and are also cited as *current* by eight ADRs (see C-40). Consolidation still deferred per ADR-012.
-
-> **Threshold passed (2026-12-07, `review-rr` strategic).** The deferral was "per ADR-012 (catalog < ~10 models)"; ADR-012 says "Revisit if the catalog grows past ~10 models". The catalog has 16 (checked). Decision due: consolidate the registries, or record that explicit lists are preferred at this size and retire the threshold. Since #208 the shared test lists are checked against the catalog, which removes the silent-omission half of the risk; the edit-in-several-places half remains. Part of causal cluster **K9**.
 
 ---
 
@@ -319,6 +295,20 @@ The obvious remedy — a test that reads views-models at test time — was rejec
 
 ---
 
+### C-55: `registry.GENOMES` is one mutable dict of lists shared by the gate, the catalog and the registry
+
+| Field | Value |
+|-------|-------|
+| ID | C-55 |
+| Tier | 4 |
+| Source | pr-review (2026-12-11, #218 code review) |
+| Trigger | When downstream code (a views-models test, a notebook, a sweep script) modifies `ReproducibilityGate.Config.ALGORITHM_GENOMES[name]` or `BaselineModelCatalog.MODEL_GENOMES[name]` in place, e.g. `.append("x")` to validate an extra key — every later `audit_manifest` in that process requires the extra key, and the catalog's `MODEL_GENOMES` changes with it |
+| Location | `views_baseline/model/registry.py` (`GENOMES = {cls.__name__: list(cls.CONFIG_KEYS) ...}`); aliased at `views_baseline/infrastructure/reproducibility_gate.py` (`ALGORITHM_GENOMES = GENOMES`) and `views_baseline/model/catalog.py` (`MODEL_GENOMES = GENOMES`) |
+
+The gate, the catalog and the registry share one dict whose values are lists, so an in-place change by any caller is seen by all of them for the rest of the process. The shape is older than ADR-025 (`MODEL_GENOMES` was already an alias of the gate's dict); deriving the table made it visible. The catalog itself no longer reads `MODEL_GENOMES` (it checks `cls.CONFIG_KEYS`, a tuple), so a mutation now affects the gate's audit, not model construction. No caller mutates it today (checked 2026-12-11: views-models only mentions the dict in config comments). Tier 4: a mutation would fail loudly (`MissingHyperparameterError` names the key), not silently. **Discharge:** if a caller ever needs to mutate it, make the values tuples or hand out a copy; the type is part of the public contract (`dict[str, list[str]]`), so that is a deliberate change. Part of causal cluster **K9**.
+
+---
+
 ## Disagreements
 
 ### D-01: Clean break vs. gradual dual-format migration for PredictionFrame adoption
@@ -405,7 +395,7 @@ The obvious remedy — a test that reads views-models at test time — was rejec
 | ID | D-08 |
 | Source | expert-review (2026-06-25) |
 | Perspectives | Martin / GoF / Ousterhout (the dropped `seed` is a symptom of three hand-maintained parallel param lists — constructor signature ↔ `MODEL_GENOMES` ↔ factory body; the durable fix is the C-19 registration table that makes "audited" and "forwarded" one list), Feathers / Beck + the bounded mandate (patch `seed` now with a param-completeness test; don't balloon into the registry) |
-| Resolution | Patch + param-completeness test done (#31; seed tests made genome-independent in #208). The C-19 registry half is now a due decision (threshold passed, see C-19). See C-19, C-10. |
+| Resolution | **Resolved.** Patch + param-completeness test done (#31; seed tests made genome-independent in #208). The C-19 registry half done by epic #209 (ADR-025, 2026-12-11): one registry, `CONFIG_KEYS` on each class. See C-19, C-10. |
 
 ---
 
@@ -421,6 +411,32 @@ The obvious remedy — a test that reads views-models at test time — was rejec
 ---
 
 ## Resolved Concerns
+
+### C-19: Output construction scattered across three sites; model addition is modification, not extension (OCP) — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-19 |
+| Resolved | 2026-12-11 |
+| Resolution | Epic #209 (ADR-025): each model class declares `CONFIG_KEYS`; `model/registry.py` holds the one explicit `MODELS` list; the gate's `ALGORITHM_GENOMES` and the catalog's single construction derive from it (the 16 `_get_*` factories and the dispatch dict are gone); the tests read the registry, with one hand-written pin (`EXPECTED_GENOMES`). Adding a model: the class with `CONFIG_KEYS`, its export, one registry line, one pin line, a conformance config (ADR-012). Checked: a planted model with no test edits is picked up by 12 tests and fails only the pin and the conformance fixture, each naming it. |
+| Tier | 3 |
+| Source | expert-review (2026-06-24) |
+| Trigger | When the next model is added: count the files it touches. If a registry was missed and no test caught it, consolidate. Separately, the deferral threshold has passed (see the 2026-12-07 note) and needs a decision. |
+| Location | **Post-reorg (2026-09-09):** `views_baseline/model/catalog.py:24-32` (dispatch dict) + `catalog.py:55-120` (seven `_get_*` factories) + `views_baseline/infrastructure/reproducibility_gate.py:27-41` (`ALGORITHM_GENOMES`) + `views_baseline/model/models/{point,distributional}/__init__.py` (re-export lists) + the `pytest.mark.parametrize` lists in `tests/test_protocol.py`, `tests/test_catalog.py`. **Pre-reorg (historical, files now deleted):** `model/baseline.py:285,402`, `model/helpers.py:136` |
+
+`PredictionFrame` is constructed at three independent sites and #21's location list names only two of them — an omission surface that ships a working point/Conflictology path while `MixtureBaseline` (`baseline.py:402`) breaks. Separately, adding a model is an Open/Closed violation: it requires coordinated edits to the catalog dispatch dict, the genome table, and a `_get_*` factory method (ADR-012 codifies the ritual). Both are the same structural issue — construction and registration logic spread across files instead of localized behind one seam. No correctness impact today beyond the half-migration risk; the cost is maintainability and a recurring edit surface for every platform change and every new model. Mitigation: collapse all frame construction into one boundary adapter (point and sample), and replace the three registries with a single registration table keyed by model name.
+
+See also C-08 (the duplicated lazy import the adapter subsumes), C-16 (the migration that exposes the three sites), D-04.
+
+> **Status (2026-07-19):** the **distributional output-construction / predict-scaffold** half is **resolved**. All four distributional models (`ConflictologyModel`, `MixtureBaseline`, `ParametricConflictology`, `ParametricHurdleConflictology`) now build output through one helper — `helpers.sample_prediction_grid(..., draw_cell)`, the distributional analogue of `build_prediction_frame` — which routes to the single `to_prediction_frames` seam; each `predict()` supplies only a per-cell `draw_cell(cid, target, rng)` closure. Behaviour-identical (byte-identity reproducibility tests, 174/174; ruff clean; `baseline.py` 586→529 LOC). The original half-migration trigger (`MixtureBaseline` old constructor) was already closed by the views-frames epic (ADR-020). **Still deferred:** the three-parallel-registries OCP half (catalog dispatch + `ALGORITHM_GENOMES` + `_get_*` factory) per ADR-012. (tech-debt-cleanup)
+
+> **Re-confirmed (2026-07-20, falsify probe P2):** the PR-1 reorg did not change the OCP posture — `catalog.py` still hardcodes a 7-entry dispatch dict + seven `_get_*` methods, so adding a model remains a modification of existing files plus an `ALGORITHM_GENOMES` edit (not a pure extension). Guarded by `tests/test_falsification_reorg_principles.py::test_ocp_catalog_does_not_hardcode_model_registry` (strict xfail — ratchets when a single registration table replaces the three registries). Consolidation stays deferred per ADR-012 (catalog < ~10 models).
+
+> **Re-confirmed (2026-09-09, repo-assimilation):** the registry count has grown from three sites to **five**. The epic #47 reorg added the per-package re-export lists (`models/point/__init__.py`, `models/distributional/__init__.py`) as a fourth coordinated edit, and the model-parametrized test lists are a fifth; the construction half remains resolved (one `to_prediction_frames` seam). Location field refreshed to post-reorg paths — the pre-reorg paths recorded above are retained as history and are also cited as *current* by eight ADRs (see C-40). Consolidation still deferred per ADR-012.
+
+> **Threshold passed (2026-12-07, `review-rr` strategic).** The deferral was "per ADR-012 (catalog < ~10 models)"; ADR-012 says "Revisit if the catalog grows past ~10 models". The catalog has 16 (checked). Decision due: consolidate the registries, or record that explicit lists are preferred at this size and retire the threshold. Since #208 the shared test lists are checked against the catalog, which removes the silent-omission half of the risk; the edit-in-several-places half remains. Part of causal cluster **K9**.
+
+---
 
 ### C-12: `skip_predictions_delivery` config key added without effect analysis — RESOLVED
 

@@ -103,8 +103,8 @@ only in the months after it.
 
 - **Depends on:** `frames.pooling` (`window_pool` via the inherited `fit`; `rolling_window_pools` per
   origin), `frames.input` (`to_level`), `frames.output.sample_prediction_grid`, `grid.train_test_boundary`.
-- **Instantiated by:** `BaselineModelCatalog._get_rolling_conflictology()`.
-- **Genome:** `["window_months", "n_samples", "seed"]`.
+- **Instantiated by:** `BaselineModelCatalog.get_model("RollingConflictology")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months", "n_samples", "seed")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["RollingConflictology"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 - It reads observed months after `train_end`, as `MatryoshkaConflictology` does; no other baseline does.
 
 ---
@@ -164,6 +164,7 @@ All in `tests/test_rolling_conflictology.py` unless noted. The test input encode
 | `test_is_a_conflictology_subclass` | Pins the subclass relationship (the behaviour is covered by the byte-identity test). |
 | `tests/test_pooling_tail_equivalence.py` | The faster `tail_pools` returns exactly what the old per-cell scan returned, on random, gappy, unsorted panels. |
 | Shared lists in `test_protocol.py` (which now also pins `distributional is True` for every distributional model), `test_dual_input.py`, `test_catalog.py`, `test_falsification_seed_wiring.py`, `test_reproducibility_gate.py` (incl. `test_rolling_conflictology_genome_is_exact`), `test_config_conformance.py` | Protocol, both input types, catalog forwarding, seed wiring, exact genome, a derived conformance fixture. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

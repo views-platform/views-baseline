@@ -70,8 +70,8 @@ disc is that doll's neighbourhood plus the cell, because both come from `matryos
 
 - **Depends on:** `ConflictologyModel` (subclass), `matryoshka.geometry.neighbour_table`,
   `frames.output.sample_prediction_grid`, `frames.input.to_level`, `spatial.spatial_level`.
-- **Instantiated by:** `BaselineModelCatalog._get_neighbourhood_conflictology()`.
-- **Genome:** `["window_months", "n_samples", "seed", "radius"]`.
+- **Instantiated by:** `BaselineModelCatalog.get_model("NeighbourhoodConflictology")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months", "n_samples", "seed", "radius")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["NeighbourhoodConflictology"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 - **Subclassed by:** `RollingNeighbourhoodConflictology`, which overrides `_windows_for_origin`.
 
 ---
@@ -114,6 +114,7 @@ All in `tests/test_neighbourhood_conflictology.py` unless noted. The input encod
 | `test_each_target_draws_only_from_its_own_column` (both classes) | Two targets never mix (PR #189 guard audit). |
 | `tests/test_matryoshka.py::test_neighbour_table_*` | The disc itself, against brute force at radius 1, 2, 5. |
 | Shared lists in `test_protocol.py`, `test_dual_input.py`, `test_catalog.py`, `test_falsification_seed_wiring.py`, `test_reproducibility_gate.py`, `test_config_conformance.py`, `test_baseline.py` | Protocol, input types, catalog, seed wiring, exact genome, a derived conformance fixture. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

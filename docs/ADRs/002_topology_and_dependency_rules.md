@@ -50,13 +50,16 @@ model/frames/pooling.py  (window_pool on a FeatureFrame; imports frames/input.pa
 model/frames/output.py   (construction seam; imports grid + spatial)
       |
       v
-model/models/point/{zero,locf,average}.py
-model/models/distributional/{conflictology,mixture,parametric,parametric_hurdle}.py
+model/models/point/*.py
+model/models/distributional/*.py  (and matryoshka/)
       |
       v
-model/catalog.py          model/protocol.py
-      |                          |
-      +----------+---------------+
+model/registry.py         (MODELS, GENOMES — the one list of models; ADR-025)
+      |                          \
+      v                           v
+model/catalog.py          infrastructure/reproducibility_gate.py      model/protocol.py
+      |                          |                                         |
+      +--------------------------+-----------------------------------------+
                  |
                  v
          manager/baseline_manager.py

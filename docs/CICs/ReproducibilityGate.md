@@ -3,13 +3,13 @@
 **Date:** 2026-04-07
 **Owner:** Project maintainers
 **Status:** Active
-**Related ADRs:** ADR-009, ADR-014
+**Related ADRs:** ADR-009, ADR-014, ADR-025 (genomes derived from the registry; updated 2026-12-11, epic #209)
 
 ---
 
 ## Purpose
 
-`ReproducibilityGate` is the canonical definition of which hyperparameters each baseline algorithm requires. It centralises two contracts — `CORE_GENOME` (keys required by all models) and `ALGORITHM_GENOMES` (keys required per algorithm) — in a single importable location. The `audit_manifest()` method enforces these contracts at runtime by raising `MissingHyperparameterError` on any violation.
+`ReproducibilityGate` is the importable, auditing definition of which hyperparameters each baseline algorithm requires. It holds two contracts — `CORE_GENOME` (keys required by all models) and `ALGORITHM_GENOMES` (keys required per algorithm, derived from each model class's `CONFIG_KEYS` via `model/registry.py`, ADR-025). The `audit_manifest()` method enforces these contracts at runtime by raising `MissingHyperparameterError` on any violation.
 
 The class is importable by downstream packages (e.g. views-models) so they can validate their `config_hyperparameters.py` files in CI without running the full pipeline.
 
@@ -25,9 +25,9 @@ The class is importable by downstream packages (e.g. views-models) so they can v
 
 ## Responsibilities and Guarantees
 
-**`Config.CORE_GENOME`**: Class attribute. List of config keys required by every baseline model: `["steps", "time_steps", "prediction_format", "regression_targets", "level"]`. `regression_targets` and `level` were promoted in #85 — both are dereferenced unconditionally on every run (`level` by the manager one line after this audit returns, `regression_targets` by all seven catalog builders), so their absence must be a named contract violation rather than a `KeyError` deeper in.
+**`Config.CORE_GENOME`**: Class attribute. List of config keys required by every baseline model: `["steps", "time_steps", "prediction_format", "regression_targets", "level"]`. `regression_targets` and `level` were promoted in #85 — both are dereferenced unconditionally on every run (`level` by the manager one line after this audit returns, `regression_targets` by the catalog for every model), so their absence must be a named contract violation rather than a `KeyError` deeper in.
 
-**`Config.ALGORITHM_GENOMES`**: Class attribute. Dict mapping each algorithm name to its list of additional required config keys. This dict is the single source of truth; `BaselineModelCatalog.MODEL_GENOMES` is an alias to it.
+**`Config.ALGORITHM_GENOMES`**: Class attribute. Dict mapping each algorithm name to its list of additional required config keys. It is `registry.GENOMES`, built from each registered class's `CONFIG_KEYS` (ADR-025); the source of truth is the model classes. `BaselineModelCatalog.MODEL_GENOMES` is the same object. Each model's keys keep their order; the models are in catalog order.
 
 **`Config.audit_manifest(config)`**: Static method. Validates a config dict in four sequential checks:
 1. All `CORE_GENOME` keys are present in `config`.
@@ -70,8 +70,8 @@ All failures are loud and immediate. No silent fallbacks.
 ## Boundaries and Interactions
 
 - **Depends on:** `views_baseline.infrastructure.exceptions.MissingHyperparameterError`.
-- **No external dependencies** beyond standard library and logging.
-- **Imported by:** `BaselineModelCatalog` (uses `ALGORITHM_GENOMES` as `MODEL_GENOMES`).
+- **Depends on:** `views_baseline.model.registry` (`GENOMES`). Importing the gate therefore imports every registered model class and its dependencies (numpy, scipy, views-frames) (ADR-025).
+- **Not imported by** `BaselineModelCatalog` since ADR-025; both read `model/registry.py`.
 - **Imported by:** `BaselineForecastingModelManager` (calls `audit_manifest()` in `_setup_model_and_data()`).
 - **Importable by:** `views-models` tests for static config validation.
 
@@ -147,7 +147,7 @@ File: `tests/test_reproducibility_gate.py`
 | Test | What it verifies |
 |---|---|
 | `test_core_genome_is_list_of_strings` | `CORE_GENOME` is a non-empty list of strings. |
-| `test_algorithm_genomes_covers_all_catalog_models` | All seven model names are registered in `ALGORITHM_GENOMES`. |
+| `test_algorithm_genomes_covers_all_catalog_models` | `ALGORITHM_GENOMES` equals the hand-written `EXPECTED_GENOMES`: every model, and each model's keys in order. The independent check of the derived table (ADR-025). |
 | `test_audit_manifest_accepts_valid_zero_model_config` | Valid minimal config passes without error. |
 | `test_audit_manifest_accepts_valid_mixture_config` | Valid config with all algorithm-specific keys passes. |
 | `test_audit_manifest_rejects_missing_core_key` | Missing `steps` raises `MissingHyperparameterError`. |

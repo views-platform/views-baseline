@@ -94,8 +94,8 @@ the floor, not dropped to 0, so the zero mass is still kept.
 - **Depends on:** `numpy`; `frames.input`, `frames.pooling.window_pool`,
   `frames.output.sample_prediction_grid`, `grid.train_test_boundary`;
   `models.distributional.smoothing` (shared with C and E).
-- **Instantiated by:** `BaselineModelCatalog._get_interpolated_quantile()`.
-- **Genome:** `ALGORITHM_GENOMES["InterpolatedQuantileConflictology"] = ["window_months", "n_samples", "seed"]`.
+- **Instantiated by:** `BaselineModelCatalog.get_model("InterpolatedQuantileConflictology")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months", "n_samples", "seed")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["InterpolatedQuantileConflictology"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 
 ---
 
@@ -137,6 +137,7 @@ print(model.fallback_counts)   # how many cells were not smoothed, by reason
 | `::test_b_counts_each_fallback_and_warns_once`, `::test_b_fallback_cells_are_drawn_exactly_as_a_draws_them` | Each fallback branch fires, is counted, warns once, and equals A. |
 | `test_golden.py::test_golden_interpolated_quantile` | Exact draws at a fixed seed. |
 | catalog / protocol / gate / dual-input / seed-wiring / conformance | Wiring (ADR-012). |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 
