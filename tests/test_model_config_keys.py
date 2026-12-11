@@ -1,7 +1,7 @@
 """Each catalogued model declares the config keys it takes, on its own class (ADR-025, #211).
 
-`CONFIG_KEYS` is what the catalog will pass to the constructor (beyond `targets`,
-`partition_dict` and `loa`) and what the gate requires. Three checks:
+`CONFIG_KEYS` is what the gate requires and, once #212 lands, what the catalog passes to
+the constructor (beyond `targets`, `partition_dict` and `loa`). Checks:
 - it equals the gate's `ALGORITHM_GENOMES` entry, keys and order;
 - it is declared in the class's own body, so a subclass cannot inherit a list that is
   wrong for it;
@@ -41,9 +41,10 @@ def test_config_keys_equal_the_gate_entry(name):
 
 @pytest.mark.parametrize("name", _NAMES)
 def test_config_keys_are_declared_on_the_class_itself(name):
-    assert "CONFIG_KEYS" in vars(_class(name)), (
-        f"{name} inherits CONFIG_KEYS; declare it in the class body (ADR-025)."
-    )
+    cls = _class(name)
+    declared = "CONFIG_KEYS" in vars(cls)
+    assert declared, f"{name} inherits CONFIG_KEYS; declare it in the class body (ADR-025)."
+    assert isinstance(cls.CONFIG_KEYS, tuple), f"{name}: CONFIG_KEYS must be a tuple (immutable)."
 
 
 @pytest.mark.parametrize("name", _NAMES)

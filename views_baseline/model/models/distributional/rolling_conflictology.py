@@ -39,7 +39,7 @@ class RollingConflictology(ConflictologyModel):
 
     # The config keys the catalog passes to this constructor, beyond targets, partition_dict
     # and loa (ADR-025). The gate requires each of them (ADR-021).
-    CONFIG_KEYS = ("window_months", "n_samples", "seed")
+    CONFIG_KEYS: tuple[str, ...] = ("window_months", "n_samples", "seed")
 
     model_name = "RollingConflictology"
 

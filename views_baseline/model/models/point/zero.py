@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 class ZeroModel:
     # The config keys the catalog passes to this constructor, beyond targets, partition_dict
     # and loa (ADR-025). The gate requires each of them (ADR-021).
-    CONFIG_KEYS = ()
+    CONFIG_KEYS: tuple[str, ...] = ()
 
     def __init__(self, targets: list[str], partition_dict: dict, loa: str):
         """

@@ -31,7 +31,7 @@ class RollingNeighbourhoodConflictology(NeighbourhoodConflictology):
     # The config keys the catalog passes to this constructor, beyond targets, partition_dict
     # and loa (ADR-025). The gate requires each of them (ADR-021).
     # `radius` in grid cells, an integer >= 0; 5 is Matryoshka's near doll (#178).
-    CONFIG_KEYS = ("window_months", "n_samples", "seed", "radius")
+    CONFIG_KEYS: tuple[str, ...] = ("window_months", "n_samples", "seed", "radius")
 
     model_name = MODEL_NAME
 
