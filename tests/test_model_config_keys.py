@@ -1,8 +1,9 @@
 """Each catalogued model declares the config keys it takes, on its own class (ADR-025, #211).
 
-`CONFIG_KEYS` is what the gate requires and, once #212 lands, what the catalog passes to
-the constructor (beyond `targets`, `partition_dict` and `loa`). Checks:
-- it equals the gate's `ALGORITHM_GENOMES` entry, keys and order;
+`CONFIG_KEYS` is what the gate requires and what the catalog passes to the constructor
+(beyond `targets`, `partition_dict` and `loa`); since #212 the gate's table is derived from it.
+The keys themselves are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
+Checks here:
 - it is declared in the class's own body, so a subclass cannot inherit a list that is
   wrong for it;
 - it equals the constructor's own parameters (other than the universal three), defaulted
@@ -15,7 +16,6 @@ import inspect
 
 import pytest
 
-from views_baseline.infrastructure.reproducibility_gate import ReproducibilityGate
 from views_baseline.model.catalog import BaselineModelCatalog
 
 _UNIVERSAL = {"self", "targets", "partition_dict", "loa"}
@@ -32,11 +32,6 @@ def _class(name):
 
 def test_every_catalogued_model_is_checked():
     assert len(_NAMES) >= 16, f"found only {_NAMES}: the catalog lookup is broken"
-
-
-@pytest.mark.parametrize("name", _NAMES)
-def test_config_keys_equal_the_gate_entry(name):
-    assert list(_class(name).CONFIG_KEYS) == ReproducibilityGate.Config.ALGORITHM_GENOMES[name]
 
 
 @pytest.mark.parametrize("name", _NAMES)

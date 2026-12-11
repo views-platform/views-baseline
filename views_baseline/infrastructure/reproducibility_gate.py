@@ -16,7 +16,9 @@ class ReproducibilityGate:
     The audit_manifest() method enforces these contracts at runtime.
 
     This class is importable by downstream packages (e.g. views-models)
-    so they can validate their config_hyperparameters.py files statically.
+    so they can validate their config_hyperparameters.py files statically. Since ADR-025 the
+    per-algorithm keys come from model/registry.py, so importing the gate imports the model
+    classes (and their numpy/scipy dependencies) too.
     """
 
     class Config:
@@ -27,7 +29,7 @@ class ReproducibilityGate:
         # `regression_targets` and `level` were promoted here after the pipeline-core
         # #380 outage (issue #85): both are dereferenced unconditionally on every run —
         # `level` at `manager/baseline_manager.py` one line after this audit returns, and
-        # `regression_targets` by all seven catalog factories — but neither was declared,
+        # `regression_targets` by the catalog for every model — but neither was declared,
         # so a config missing one cleared both validation layers and died on a bare
         # KeyError deep in a factory. ADR-009 recorded that gap as accepted debt in March
         # 2026; it is what the outage was made of. Verified against all 29 shipped

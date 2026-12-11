@@ -3,7 +3,8 @@ Falsification test stubs — seed-wiring bug (falsification audit 2026-06-25).
 
 HARD falsification of ADR-011 §2/§4: `BaselineModelCatalog` does not forward the
 `seed` config to `ConflictologyModel`/`MixtureBaseline` (the factory methods
-`_get_conflictology_model` / `_get_mixture_model` omit `seed=`), so
+`_get_conflictology_model` / `_get_mixture_model` omit `seed=`; historical: since #212 the
+catalog builds every model one way from `model/registry.py`), so
 `config["seed"]` is silently ignored and every catalog-constructed distributional
 model uses the hardcoded default `seed=42`. Consequences: WandB seed sweeps are
 inert and any declared non-42 seed is dropped (risk C-10).

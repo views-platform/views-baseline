@@ -60,7 +60,7 @@ class BaselineModelCatalog:
                 f"Model '{model_name}' is not in the catalog. "
                 f"Available: {self.list_models()}"
             )
-        missing = [k for k in self.MODEL_GENOMES[model_name] if k not in self.config]
+        missing = [k for k in cls.CONFIG_KEYS if k not in self.config]
         if missing:
             raise ValueError(
                 f"Model '{model_name}' requires config keys {missing} "

@@ -86,17 +86,43 @@ def test_each_core_key_is_enforced_not_merely_listed(missing_key):
         ReproducibilityGate.Config.audit_manifest(config)
 
 
+# The one hand-written pin of every catalogued model and the keys it requires, in order
+# (ADR-025). Since #212 the gate's table is derived from each class's CONFIG_KEYS, so this is
+# the independent check that the derived table is right: a guard built only from what it
+# guards cannot fail (risk register cluster K8). Adding a model adds one line here.
+EXPECTED_GENOMES = {
+    "ZeroModel": [],
+    "LocfModel": [],
+    "AverageModel": ["window_months"],
+    "ConflictologyModel": ["window_months", "n_samples", "seed"],
+    "MixtureBaseline": ["window_months", "lambda_mix", "n_samples", "seed"],
+    "ParametricConflictology": ["window_months", "n_samples", "seed", "family", "transform"],
+    "ParametricHurdleConflictology": [
+        "window_months", "n_samples", "seed", "family", "transform"],
+    "InterpolatedQuantileConflictology": ["window_months", "n_samples", "seed"],
+    "KDEConflictology": ["window_months", "n_samples", "seed", "bandwidth"],
+    "EmpiricalKDEMixtureConflictology": [
+        "window_months", "n_samples", "seed", "alpha", "bandwidth"],
+    "RollingConflictology": ["window_months", "n_samples", "seed"],
+    "PooledConflictology": ["window_months", "n_samples", "seed", "pool_by"],
+    "RollingPooledConflictology": ["window_months", "n_samples", "seed", "pool_by"],
+    "NeighbourhoodConflictology": ["window_months", "n_samples", "seed", "radius"],
+    "RollingNeighbourhoodConflictology": ["window_months", "n_samples", "seed", "radius"],
+    "MatryoshkaConflictology": [
+        "n_samples", "seed", "country_column", "backtest_cutoffs", "backtest_horizon",
+        "stability_refits", "dolls"],
+}
+
+
 def test_algorithm_genomes_covers_all_catalog_models():
-    expected = {
-        "ZeroModel", "LocfModel", "AverageModel",
-        "ConflictologyModel", "MixtureBaseline",
-        "ParametricConflictology", "ParametricHurdleConflictology",
-        "InterpolatedQuantileConflictology", "KDEConflictology",
-        "EmpiricalKDEMixtureConflictology", "RollingConflictology", "PooledConflictology",
-        "RollingPooledConflictology", "MatryoshkaConflictology",
-        "NeighbourhoodConflictology", "RollingNeighbourhoodConflictology",
-    }
-    assert set(ReproducibilityGate.Config.ALGORITHM_GENOMES.keys()) == expected
+    """Every catalogued model, and exactly the keys each requires, in order."""
+    genomes = ReproducibilityGate.Config.ALGORITHM_GENOMES
+    assert set(genomes) == set(EXPECTED_GENOMES), (
+        f"only in the gate: {sorted(set(genomes) - set(EXPECTED_GENOMES))}; "
+        f"only in the pin: {sorted(set(EXPECTED_GENOMES) - set(genomes))}"
+    )
+    for name, keys in EXPECTED_GENOMES.items():
+        assert genomes[name] == keys, f"{name}: gate requires {genomes[name]}, pinned {keys}"
 
 
 def test_parametric_genomes_require_family_transform_seed():
