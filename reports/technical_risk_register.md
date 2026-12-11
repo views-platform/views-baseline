@@ -6,8 +6,8 @@
 | Owner             | Project maintainers                  |
 | Last Updated      | 2026-12-11                           |
 | Total Concerns    | 55                                   |
-| Open Concerns     | 15                                   |
-| Resolved Concerns | 40 (incl. 1 withdrawn — C-27)         |
+| Open Concerns     | 14                                   |
+| Resolved Concerns | 41 (incl. 2 withdrawn — C-27, C-22)   |
 | Last Review       | 2026-12-07 (`review-rr` strategic)    |
 
 ---
@@ -77,22 +77,6 @@ See also C-11 (related: both concern the PredictionFrame migration's interaction
 See also C-13 (the related sample-axis validation gap in PFE concat aggregation) and C-16 (the views-frames migration that surfaced this).
 
 > **Tier lowered to 4 (from 3) — 2026-12-07, `review-rr` strategic.** In this repo the risk is fully mitigated at the single construction seam, with a test. What remains is the views-frames constructor, which belongs to that repo.
-
----
-
-### C-22: Baseline PredictionFrames carry no provenance metadata
-
-| Field | Value |
-|-------|-------|
-| ID | C-22 |
-| Tier | 4 |
-| Source | pr-review (2026-06-24) |
-| Trigger | When a downstream consumer needs run identity (`model`, `run_type`, `seed`, `run_id`, `data_version`) attached to a baseline forecast — the frames built by `to_prediction_frames` carry an empty `FrameMetadata`, so provenance must be reconstructed from outside the frame |
-| Location | `views_baseline/model/frames/output.py` `to_prediction_frames` — `PredictionFrame(y_pred, index)` is constructed with no `metadata` argument |
-
-`to_prediction_frames` is the single construction chokepoint (ADR-020), which makes it the natural — and only — place to stamp `FrameMetadata` (views-frames v1.4.0 added `run_id`/`data_version`) if downstream ever wants run identity carried on the frame itself. Not required for the #21 migration and not a correctness issue; recorded as an enhancement opportunity that the seam makes trivial to add later. No current consumer requests it.
-
-> **Note (2026-12-07, `review-rr` strategic).** On 2026-11-24 the served data store was rebuilt after UCDP withdrawals, and 16 held run archives were voided, partly because nothing tied their outputs to a data version (read: views-models). The run log is views-models' job, but `data_version` on the frame is one more place that link could live. Tier kept at 4 pending the maintainer's call.
 
 ---
 
@@ -411,6 +395,24 @@ The gate, the catalog and the registry share one dict whose values are lists, so
 ---
 
 ## Resolved Concerns
+
+### C-22: Baseline PredictionFrames carry no provenance metadata — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-22 |
+| Resolved | 2026-12-11 |
+| Resolution | **Withdrawn here by the maintainer's decision (2026-12-11):** run identity (data version, model, seed, run id) will be recorded in a standardized run card or run log for every model, owned by views-pipeline-core or views-models, not by each model library. views-baseline will not stamp `FrameMetadata` itself. If the platform's run card later asks the model libraries for something, that is a new requirement, tracked then. |
+| Tier | 4 |
+| Source | pr-review (2026-06-24) |
+| Trigger | When a downstream consumer needs run identity (`model`, `run_type`, `seed`, `run_id`, `data_version`) attached to a baseline forecast — the frames built by `to_prediction_frames` carry an empty `FrameMetadata`, so provenance must be reconstructed from outside the frame |
+| Location | `views_baseline/model/frames/output.py` `to_prediction_frames` — `PredictionFrame(y_pred, index)` is constructed with no `metadata` argument |
+
+`to_prediction_frames` is the single construction chokepoint (ADR-020), which makes it the natural — and only — place to stamp `FrameMetadata` (views-frames v1.4.0 added `run_id`/`data_version`) if downstream ever wants run identity carried on the frame itself. Not required for the #21 migration and not a correctness issue; recorded as an enhancement opportunity that the seam makes trivial to add later. No current consumer requests it.
+
+> **Note (2026-12-07, `review-rr` strategic).** On 2026-11-24 the served data store was rebuilt after UCDP withdrawals, and 16 held run archives were voided, partly because nothing tied their outputs to a data version (read: views-models). The run log is views-models' job, but `data_version` on the frame is one more place that link could live. Tier kept at 4 pending the maintainer's call.
+
+---
 
 ### C-19: Output construction scattered across three sites; model addition is modification, not extension (OCP) — RESOLVED
 
