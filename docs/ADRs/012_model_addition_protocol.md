@@ -18,6 +18,8 @@ This ADR serves as the authoritative checklist for adding a new model.
 
 ## Decision
 
+> **Superseded in part by ADR-025 (2026-12-11, epic #209).** The ~10-model threshold below is answered: the catalog had 16 models, and the registries are merged into one explicit list (`model/registry.py`) with `CONFIG_KEYS` on each class. The checklist below is rewritten when that work lands (#214).
+
 > **Rewritten 2026-12-07 (#207)** to the current layout. The original steps named
 > `model/baseline.py` and `model/helpers.py`, which the epic #47 reorg split up. The steps
 > below are the files the most recent addition (NeighbourhoodConflictology, #178/#183)
