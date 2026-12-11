@@ -6,7 +6,7 @@
 
 ---
 
-> **Amended by ADR-025 (2026-12-11, epic #209).** `Config.ALGORITHM_GENOMES` is derived from `model/registry.py` (each class's `CONFIG_KEYS`) rather than written by hand. Its contents, type and role as the importable definition are unchanged.
+> **Amended by ADR-025 (2026-12-11, epic #209).** `Config.ALGORITHM_GENOMES` is derived from `model/registry.py` (each class's `CONFIG_KEYS`) rather than written by hand. The source of truth for which keys a model requires moves to the model classes; the gate stays the importable, auditing definition, with the same keys per model.
 
 ## Context
 

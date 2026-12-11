@@ -1,4 +1,4 @@
-# ADR-025: One model registry — a model is added in one place
+# ADR-025: One model registry — a model is registered in one list
 
 **Status:** Accepted
 **Date:** 2026-12-11
@@ -44,9 +44,9 @@ Grounds, from the research library:
 
 **A model is added by declaring its config keys on its class and adding the class to one explicit list. Everything else is derived from that list.**
 
-1. **Keys on the class.** Each catalogued model class declares `CONFIG_KEYS: tuple[str, ...]`, the config keys it requires beyond `CORE_GENOME`, in its own class body. A subclass does not inherit it silently: a test requires `"CONFIG_KEYS" in cls.__dict__`. Each key is a constructor parameter of the same name.
-2. **One explicit list.** `views_baseline/model/registry.py` holds `MODELS`, a plain tuple of the classes in catalogue order. It derives `GENOMES = {cls.__name__: list(cls.CONFIG_KEYS) for cls in MODELS}`. No decorators, no module scanning, no metaclass: a reader sees every model in one file.
-3. **The gate derives from it.** `ReproducibilityGate.Config.ALGORITHM_GENOMES` is `registry.GENOMES`, with the same contents and type as before. views-models' `tests/test_darts_reproducibility.py` iterates it.
+1. **Keys on the class.** Each catalogued model class declares `CONFIG_KEYS: tuple[str, ...]`, the config keys the config path requires beyond `CORE_GENOME`, in its own class body. A subclass does not inherit it silently: a test requires `"CONFIG_KEYS" in cls.__dict__`. Each key is a constructor parameter of the same name. A key may have a constructor default (e.g. `seed=DEFAULT_SEED`) for direct construction; the config path still requires it (ADR-021).
+2. **One explicit list.** `views_baseline/model/registry.py` holds `MODELS`, a plain tuple of the classes in today's `list_models()` order. It derives `GENOMES = {cls.__name__: list(cls.CONFIG_KEYS) for cls in MODELS}`. No decorators, no module scanning, no metaclass: a reader sees every model in one file.
+3. **The gate derives from it.** `ReproducibilityGate.Config.ALGORITHM_GENOMES` is `registry.GENOMES`. Each model keeps exactly the same keys, in the same order (`CONFIG_KEYS` copies today's list order), and the type stays `dict[str, list[str]]`. Only the order of the models in the dict changes, to follow the catalog; that is visible only in the "Available:" list of the gate's error message. No code outside this repo reads the dict today (checked 2026-12-11: views-models mentions it only in config comments; its `test_darts_reproducibility.py` reads views-r2darts2's own gate).
 4. **One construction.** `BaselineModelCatalog.get_model` builds every model the same way:
 
    ```python
@@ -75,12 +75,12 @@ Grounds, from the research library:
 
 - **Pros:** No list to edit at all.
 - **Cons:** It is implicit. Which models exist would be found only by running the code. A module not imported is silently not registered.
-- **Reason for rejection:** ADR-003, ADR-012 Alternative A, and the design preference against magic discovery. Hohpe & Woolf's warning about hidden flow [C-6614] applies.
+- **Reason for rejection:** ADR-003, ADR-012 Alternative A, and the design preference against magic discovery. (One of Alternative A's reasons, that the genome cannot be inferred from the class, no longer holds once `CONFIG_KEYS` is on the class; the others, implicitness and silently unregistered unimported modules, still do.) Hohpe & Woolf's warning about hidden flow [C-6614] applies.
 
 ### Keep the separate lists (status quo, with the #208 completeness tests)
 
 - **Pros:** No refactor. Omissions already fail the suite.
-- **Cons:** A contributor must still learn and edit five places. The cost falls on exactly the people the repo now needs to welcome.
+- **Cons:** A contributor must still learn and edit four places in the code and keep several test lists in step. The cost falls on exactly the people the repo now needs to welcome.
 - **Reason for rejection:** Simon's decision of 2026-12-11; C-839 and C-8832.
 
 ### Keep the table in the registry instead of on the class (`{"Name": (Class, keys)}`)
@@ -101,7 +101,7 @@ Grounds, from the research library:
 ### Negative
 
 - Every constructor must keep the uniform shape (`targets`, `partition_dict`, `loa`, plus keys by name). A future model that needs a different construction would need a special case, which nobody needs today.
-- The gate now imports the model classes through the registry. Importing the gate imports the models. views-models already installs the whole package, so this costs nothing there.
+- The gate now imports the model classes through the registry, so importing the gate imports the models. The catalog already did, and views-models' runtime-smoke job already imports the catalog, so nothing that imports the gate gains a new dependency in practice.
 
 ---
 
@@ -121,10 +121,10 @@ Epic #209 carries it out, in five stories:
 ## Validation & Monitoring
 
 - Tests check:
-  - `CONFIG_KEYS` matches each constructor's parameters;
+  - `CONFIG_KEYS` equals each constructor's parameters other than `targets`, `partition_dict` and `loa`, whether defaulted or not;
   - every exported model class is registered;
   - the catalog builds each model with the same arguments the old factories passed.
-- `tests/test_falsification_reorg_principles.py::test_ocp_catalog_does_not_hardcode_model_registry` turns from a strict xfail into a normal test.
+- `tests/test_falsification_reorg_principles.py::test_ocp_catalog_does_not_hardcode_model_registry` turns from a strict xfail into a normal test. The catalog therefore holds no dict of models at all (that test counts a dict comprehension as hardcoded); `get_model` looks the class up through the registry.
 
 ---
 
