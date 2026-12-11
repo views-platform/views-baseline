@@ -34,7 +34,7 @@ when the project maintainers agree.
 **When is an ADR required?** ADR-004 lists five trigger conditions:
 
 1. A `views-pipeline-core` API change that requires code changes in `manager/` or distributional `predict()`.
-2. Addition of a new model class (requires updating `MODEL_GENOMES`, the stability map, and ADR-001).
+2. Addition of a new model class (requires `CONFIG_KEYS` on the class and a line in `model/registry.py` per ADR-012/ADR-025, the stability map, and ADR-001).
 3. A `PredictionFrame` schema change upstream.
 4. A protocol change in `BaselineModel` or `DistributionalBaselineModel`.
 5. A stability reclassification of any component.
@@ -68,7 +68,7 @@ update the old ADR's status to `Superseded by ADR-NNN`.
 | [ADR-022](022_parametric_climatology_baselines.md) | Parametric Climatology Baselines | Two parametric distributional baselines (`ParametricConflictology` no-hurdle, `ParametricHurdleConflictology` hurdle) that fit a distribution to conflictology's window and sample; distribution/transform registries with per-family validation, per-sample detransform, `expm1` clamp; input seam confining pandas; the closeness-to-conflictology measurement protocol (Wasserstein/energy/C2ST + same-model null + equivalence δ). |
 | [ADR-023](023_smoothed_climatology_baselines.md) | Smoothed Climatology Baselines | **Accepted.** Three non-parametric smoothings of conflictology (B interpolated quantile, C zero-preserving reflected KDE, E α-mixture with common random numbers); zero mass held equal to A by construction; integer output; **report-only evaluation** — no winner declared — per `reports/smoothed_climatology/EVALUATION_PLAN.md`. Epic #104. |
 | [ADR-024](024_matryoshka_conflictology.md) | MatryoshkaConflictology | **Accepted** (amended 2026-11-05: knobs frozen at `train_end`, data up to each origin). A climatology drawing from nested spatial rings (cell, neighbour rings, broad level), each with its own memory; age is measured to the target month, so the forecast opens outward as lead grows. Nests A; knobs fitted by backtest. Targets the staleness found in Phase-1 (#82, #109). Sliding-window A first, as a control. |
-| [ADR-025](025_one_model_registry.md) | One Model Registry | **Accepted** (2026-12-11). A model is registered in one list: `CONFIG_KEYS` on its class and one line in the explicit `model/registry.py` list; the gate's genomes and the catalog's construction derive from it. Answers ADR-012's ~10-model threshold. Epic #209. |
+| [ADR-025](025_one_model_registry.md) | One Model Registry | **Accepted, implemented** (2026-12-11). A model is registered in one list: `CONFIG_KEYS` on its class and one line in the explicit `model/registry.py` list; the gate's genomes and the catalog's construction derive from it. Answers ADR-012's ~10-model threshold. Epic #209. |
 
 ---
 

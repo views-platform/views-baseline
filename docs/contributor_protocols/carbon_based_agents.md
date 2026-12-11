@@ -68,8 +68,10 @@ Declare explicitly and validate against the declaration.
 Adding a model class is a coordinated change. All of the following must be updated in the
 same PR:
 
-1. `views_baseline/model/models/point/` or `views_baseline/model/models/distributional/` — implement the class in its own one-class-per-file module and export it from the sub-package `__init__`
-2. `views_baseline/model/catalog.py` — add to `MODEL_GENOMES` and write a factory method
+ADR-012 is the full checklist. In short (ADR-025, 2026-12-11):
+
+1. `views_baseline/model/models/point/` or `views_baseline/model/models/distributional/` — implement the class in its own one-class-per-file module, declare `CONFIG_KEYS` in the class body, and export it from the sub-package `__init__`
+2. `views_baseline/model/registry.py` — add the class to `MODELS` (the catalog and the gate need no change); add its keys to `EXPECTED_GENOMES` in `tests/test_reproducibility_gate.py`
 3. `docs/CICs/` — write a new Class Intent Contract
 4. `docs/ADRs/001_ontology_of_the_repository.md` — add to the ontology (or write ADR-012)
 5. `docs/ADRs/004_rules_for_evaluation_and_stability.md` — add to the stability map

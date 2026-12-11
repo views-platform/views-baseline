@@ -71,7 +71,8 @@ The model handles unsorted input data correctly because `window_pool` stably sor
 
 - **Depends on:** `views_baseline.model.frames.input` (`to_feature_frame`, `panel` — the single pandas boundary, ADR-019), `views_baseline.model.frames.pooling.window_pool` (numpy windowing), `views_baseline.model.frames.output.build_prediction_frame`, and `views_baseline.model.grid` (`entities_at`, `filter_entities`, `require_entities`, `build_time_grid`). pandas is not a runtime dependency of this model — it is confined to `to_feature_frame` and imported only under `TYPE_CHECKING`.
 - **External dependency:** `views_frames` — `FeatureFrame`/`SpatioTemporalIndex` lazy-imported inside `to_feature_frame`; `PredictionFrame`/`SpatioTemporalIndex` inside the `to_prediction_frames` seam, at call time.
-- **Instantiated by:** `BaselineModelCatalog._get_locf_model()`.
+- **Instantiated by:** `BaselineModelCatalog.get_model("LocfModel")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ()` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["LocfModel"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 
 ---
 
@@ -130,6 +131,7 @@ File: `tests/test_baseline.py`
 | `test_locf_model_respects_sequence_number` | Output time range shifts correctly with `sequence_number=1`. |
 | `test_locf_model_time_idx_is_not_tuple_before_fit` | `time_idx` is `None` before `fit()` is called. |
 | `test_locf_model_fit_handles_unsorted_data` | With deliberately unsorted input, `window_pool`'s stable `(entity, time)` sort selects the temporally last row (month 492), not the positionally last row. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

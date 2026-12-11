@@ -70,7 +70,9 @@ The model never emits `WARNING` or `ERROR` log messages.
 
 - **Depends on:** `views_baseline.model.frames.input` (`to_feature_frame`, `panel` — the single pandas boundary, ADR-019), `views_baseline.model.frames.output.build_prediction_frame`, and `views_baseline.model.grid` (`entities_at`, `build_time_grid`, `require_entities`). pandas is not a runtime dependency of this model — it is confined to `to_feature_frame` and imported only under `TYPE_CHECKING` here.
 - **External dependency:** `views_frames` — `FeatureFrame`/`SpatioTemporalIndex` are lazy-imported inside `to_feature_frame`, and `PredictionFrame`/`SpatioTemporalIndex` inside the `to_prediction_frames` seam, at call time.
-- **Not imported by models.** Instantiated exclusively through `BaselineModelCatalog._get_zero_model()`.
+- **Not imported by models.**
+- **Instantiated by:** `BaselineModelCatalog.get_model("ZeroModel")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ()` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["ZeroModel"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 
 ---
 
@@ -123,6 +125,7 @@ File: `tests/test_baseline.py`
 | `test_zero_model_predicts_zeros_pgm` | All values are 0.0, columns match `pred_{target}`, time range covers `[test_start, test_start + output_length - 1]`, index names match `pg_id` loa. |
 | `test_zero_model_predicts_zeros_cm` | Same assertions for `country_id` loa, confirming the model is loa-agnostic. |
 | `test_zero_model_respects_sequence_number` | Output time range shifts by `sequence_number` relative to `test_start`. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

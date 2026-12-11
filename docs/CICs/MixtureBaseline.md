@@ -91,7 +91,8 @@ The class attribute `distributional = True` routes the output through the distri
 - **Depends on:** `numpy` for RNG and array operations; `views_baseline.model.frames.input` (`to_feature_frame`, `panel` — the single pandas boundary, ADR-019); `views_baseline.model.frames.pooling.window_pool_arrays` (the numpy windowing core, used directly so the same panel feeds the global-pool build); `views_baseline.model.frames.output.sample_prediction_grid`. pandas is not a runtime dependency — confined to `to_feature_frame`, imported only under `TYPE_CHECKING`.
 - **Output construction (ADR-020):** routes through the single seam `to_prediction_frames` in `model/frames/output.py` (lazy `views_frames` leaf import inside the function). No inline construction; `build_prediction_grid` is deleted.
 - **Predict scaffold (ADR-011):** `predict()` delegates the shared distributional shell (entity→time→target fill, seeded RNG, entity drop/`require_entities`, seam construction) to `frames.output.sample_prediction_grid(..., draw_cell)`, supplying `self._sample` (signature `(cid, target, rng)`) as the per-cell `draw_cell`. The spatial `level` is resolved once at the input boundary and passed in as `level=ff.index.level` (PR-2 changed `sample_prediction_grid`'s signature to take `level`, not `(loa, index_names)`).
-- **Instantiated by:** `BaselineModelCatalog._get_mixture_model()`. All model-specific params (`window_months`, `lambda_mix`, `n_samples`) are required config keys — the catalog reads them via `self.config[key]` with no defaults.
+- **Instantiated by:** `BaselineModelCatalog.get_model("MixtureBaseline")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months", "lambda_mix", "n_samples", "seed")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["MixtureBaseline"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 - **Dispatched by:** `BaselineForecastingModelManager._generate_predictions()` — a single type-uniform path since ADR-017; `distributional = True` is a semantic marker, not an `isinstance` dispatch discriminator.
 - **Pool equivalence with `ConflictologyModel`:** When `lambda_mix=0.0`, all draws come from the local pool, which is constructed by the same logic as `ConflictologyModel.hist_per_entity`. This is verified by `test_conflictology_matches_mixture_lambda_zero`.
 
@@ -189,6 +190,7 @@ File: `tests/test_baseline.py`
 | `test_mixture_predict_lambda_zero_local_only` | All samples for each entity are subsets of that entity's local pool. Entity 3 (all-zero) produces only zero samples. |
 | `test_mixture_predict_lambda_one_global_only` | Entity 3 (all-zero local pool) produces only positive samples when `lambda_mix=1.0`. |
 | `test_mixture_predict_reproducible` | Identical kwargs and seed produce bit-identical `y_pred` arrays across two independent model instances. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

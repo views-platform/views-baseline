@@ -1,6 +1,6 @@
 # ADR-025: One model registry — a model is registered in one list
 
-**Status:** Accepted
+**Status:** Accepted. Implemented 2026-12-11 (epic #209: #211, #212, #213, #214).
 **Date:** 2026-12-11
 **Deciders:** Simon
 **Consulted:** risk register C-19 and cluster K9 (`reports/technical_risk_register.md`); ADR-012 (model addition protocol), ADR-014 (reproducibility gate), ADR-003 (declarations over inference); epic #209

@@ -18,16 +18,15 @@ This ADR serves as the authoritative checklist for adding a new model.
 
 ## Decision
 
-> **Superseded in part by ADR-025 (2026-12-11, epic #209).** The ~10-model threshold below is answered: the catalog had 16 models, and the registries are merged into one explicit list (`model/registry.py`) with `CONFIG_KEYS` on each class. The checklist below is rewritten when that work lands (#214).
+> **Rewritten 2026-12-11 for ADR-025 (epic #209).** The ~10-model threshold below
+> (Alternative B) is answered: models are registered in one explicit list,
+> `model/registry.py`, and each class declares its config keys. The steps below replace the
+> 2026-12-07 version, which still listed a catalog dispatch entry, a `_get_*` factory and a
+> genome table entry.
 
-> **Rewritten 2026-12-07 (#207)** to the current layout. The original steps named
-> `model/baseline.py` and `model/helpers.py`, which the epic #47 reorg split up. The steps
-> below are the files the most recent addition (NeighbourhoodConflictology, #178/#183)
-> actually touched.
+**Adding a new baseline model takes these steps, in order:**
 
-**Adding a new baseline model requires changes to all of the following files, in order:**
-
-### Step 1: Define the model class
+### Step 1: Define the model class, with its config keys
 
 **File:** `views_baseline/model/models/point/<name>.py` or
 `views_baseline/model/models/distributional/<name>.py` (one model per file; a model with
@@ -44,52 +43,48 @@ several parts gets its own package, as `matryoshka/` does).
     entity → time → target RNG order (ADR-011) and fails on an empty entity set. A model that
     draws blocks of cells keeps that order itself.
 - Get the train/test boundary from `model/grid.py` (`train_test_boundary`).
-- Constructor: `targets`, `partition_dict`, `loa`, plus the model's own keys. `seed` defaults to
-  `DEFAULT_SEED` from `model/defaults.py` for direct construction; the config path makes it
-  required, through the genome (Step 3) and a strict read in the catalog (Step 4) (ADR-021).
-- Never import `views_pipeline_core` (ADR-013; `tests/test_pipeline_core_boundary.py` fails).
+- Constructor: `targets`, `partition_dict`, `loa`, plus the model's own keys, by name. Store each
+  key on the instance under the same attribute name (`self.window_months = window_months`); the
+  catalog tests read it back.
+- **Declare `CONFIG_KEYS: tuple[str, ...]`** in the class body: exactly the constructor's
+  parameters beyond `targets`, `partition_dict` and `loa` (ADR-025). A subclass declares its
+  own; it does not inherit it. A stochastic model includes `seed` and defaults it to
+  `DEFAULT_SEED` from `model/defaults.py` for direct construction; the config path still
+  requires it (ADR-021). A parametric-family model also lists `family` and `transform`
+  (ADR-022). Explain the keys in a comment above it.
+- Never import `views_pipeline_core` (ADR-013; `tests/test_pipeline_core_boundary.py`).
 
-### Step 2: Export it
+### Step 2: Export it and register it
 
-**File:** `views_baseline/model/models/point/__init__.py` or
-`views_baseline/model/models/distributional/__init__.py`.
+1. Export the class from `views_baseline/model/models/point/__init__.py` or
+   `.../distributional/__init__.py` (import and `__all__`).
+2. Add it to `MODELS` in `views_baseline/model/registry.py`. That one line makes the catalog
+   list and build it, and the gate require its keys. Nothing else in `catalog.py` or
+   `reproducibility_gate.py` changes.
 
-### Step 3: Declare its required config keys
-
-**File:** `views_baseline/infrastructure/reproducibility_gate.py`,
-`ReproducibilityGate.Config.ALGORITHM_GENOMES` (the catalog's `MODEL_GENOMES` is the same
-object). List every key beyond `CORE_GENOME`. A stochastic model includes `seed`; a
-parametric-family model also `family` and `transform` (ADR-022).
-
-### Step 4: Register it in the catalog
-
-**File:** `views_baseline/model/catalog.py`
-
-1. Import the class.
-2. Add a factory `_get_<name>()` that reads each config key with `self.config[...]`, no
-   defaults.
-3. Add the name → factory entry to `self.models` in `__init__`.
-
-### Step 5: Tests
+### Step 3: Tests
 
 - **Its own file**, `tests/test_<name>.py`: fit/predict behaviour, reproducibility under a seed,
   failure modes, and an anchor to an existing model where one exists.
-- **Lists checked against the catalog**, which fail if the model is missing:
-  - `tests/test_protocol.py` (`_POINT_MODELS` / `_DISTRIBUTIONAL_MODELS`);
-  - `tests/test_dual_input.py` (`_MODELS`, or `_LEFT_OUT` with a written reason);
-  - `tests/test_config_conformance.py` (a real merged config from views-models).
-- **Hand-written expected sets**, which fail until you add the name: `tests/test_reproducibility_gate.py`
-  (`test_algorithm_genomes_covers_all_catalog_models`) and `tests/test_baseline.py`
-  (`test_catalog_list_models`).
-- **Automatic:** `tests/test_falsification_seed_wiring.py` finds every catalogued class that takes
-  a `seed`, and checks its genome, the catalog's forwarding and its draws. If the model needs a
-  key the shared config lacks, add it to `_EXTRA`.
-- `tests/test_catalog.py`: missing required keys raise `ValueError`.
+- **The one hand-written pin:** add the model and its keys, in order, to `EXPECTED_GENOMES` in
+  `tests/test_reproducibility_gate.py`. It fails until you do, naming the model.
+- **A real config:** add the model's merged views-models config to `MERGED_CONFIGS` in
+  `tests/test_config_conformance.py`. It fails until you do.
+- **A new config key** (one no model had before) also needs a valid value in `tests/conftest.py`
+  (`MODEL_TEST_CONFIG`, or `MODEL_TEST_EXTRA` if only this model takes it), in the config of
+  `test_catalog_forwards_all_config_params` in `tests/test_catalog.py`, and in the config of
+  `test_the_catalog_builds_the_registered_class_with_its_config_keys` in `tests/test_registry.py`.
+  Each fails loudly, naming the key.
+- **Automatic, no edit** (when the model's keys already exist): the protocol,
+  DataFrame-vs-FeatureFrame, seed-wiring, config-key, registry and catalog-forwarding tests read
+  `registry.MODELS` and pick the model up. A model
+  that cannot run on the small test frames may be left out of the DataFrame-vs-FeatureFrame
+  test only through `_LEFT_OUT` in `tests/test_dual_input.py`, with the reason written there.
 
-### Step 6: Documentation
+### Step 4: Documentation
 
-- `docs/CICs/<Name>.md` (ADR-006) and its line in `docs/CICs/README.md`
-  (`docs/validate_docs.sh` checks that README entries resolve).
+- `docs/CICs/<Name>.md` (ADR-006), including its `CONFIG_KEYS`, and its line in
+  `docs/CICs/README.md` (`docs/validate_docs.sh` checks that README entries resolve).
 - `README.md`: the model list.
 - ADR-001 (ontology) if it adds or changes a category; ADR-004 (stability class).
 
@@ -128,37 +123,36 @@ Define the model, its genome, and its factory in one file.
 ### Positive
 
 - New contributors have a clear, ordered checklist.
-- Partial registration is detectable: since 2026-12-07 (#207) a catalogued model missing from the shared test lists fails the suite (Step 5).
+- Partial registration is detectable: an exported but unregistered class, or the reverse, fails `tests/test_model_config_keys.py`; a model missing from the pin fails `test_reproducibility_gate.py` (ADR-025).
 - The checklist makes code review more systematic — reviewers can verify each step.
 
 ### Negative
 
-- 7 files must be touched for a new model. This is inherent complexity, not accidental — but it is a non-trivial onboarding cost.
+- Since ADR-025 a new model with existing keys touches its own file, its package `__init__`, one line in `model/registry.py`, two test fixtures (the pin and the conformance config), its own tests and its docs. A new config key adds three test-config values.
 - The checklist must be maintained. If a new file is added to the registration path (e.g., a validation schema), this ADR must be updated.
 
 ---
 
 ## Implementation Notes
 
-The table that stood here (written for the original seven models and the file
-`model/baseline.py`) was removed on 2026-12-07 (#207). Which models exist is now checked by tests
-against the catalog (Step 5), not tracked by hand.
+Since ADR-025 (2026-12-11), which models exist is defined by `registry.MODELS` and checked
+against the hand-written `EXPECTED_GENOMES` pin; the tests that read the registry cover every
+model without a per-model edit.
 
 ---
 
 ## Validation & Monitoring
 
-- Since 2026-12-07 (#207) the shared test lists are checked against the catalog (Step 5), so a
-  model left out of one fails the suite. The genome table, the catalog and the conformance
-  fixtures were already cross-checked.
-- Code review should still verify that a PR adding a model touches every file in Steps 1–6.
+- Since ADR-025 (2026-12-11) the tests read `registry.MODELS`; a model exported but not
+  registered, or registered but not exported, fails `tests/test_model_config_keys.py`.
+- Code review should still verify that a PR adding a model does every step above.
 
 ---
 
 ## Open Questions
 
-- ~~Should there be a CI check that verifies all classes in `baseline.py` are registered in `catalog.py`?~~ Answered 2026-12-07 (#207) from the other side: the shared test lists are checked against the catalog. A class that is exported but never catalogued is still not detected.
-- Should `MODEL_GENOMES` be co-located with the model classes (e.g., as a class attribute) rather than centralized in the catalog?
+- ~~Should there be a CI check that verifies all classes in `baseline.py` are registered in `catalog.py`?~~ Answered 2026-12-07 (#207) from the other side, and fully on 2026-12-11 (ADR-025): an exported class that is not in `registry.MODELS` fails `tests/test_model_config_keys.py`.
+- ~~Should `MODEL_GENOMES` be co-located with the model classes (e.g., as a class attribute)?~~ Answered 2026-12-11 (ADR-025): yes, as `CONFIG_KEYS`.
 
 ---
 
@@ -172,5 +166,6 @@ against the catalog (Step 5), not tracked by hand.
 - ADR-011: RNG Determinism Contract (iteration order for distributional models)
 - `views_baseline/model/models/{point,distributional}/` — model definitions
 - `views_baseline/infrastructure/reproducibility_gate.py` — `ALGORITHM_GENOMES`
-- `views_baseline/model/catalog.py` — catalog registration
+- `views_baseline/model/registry.py` — the one list of models (ADR-025)
+- `views_baseline/model/catalog.py` — builds a registered model from a config
 - `tests/test_baseline.py`, `tests/test_catalog.py`, `tests/test_protocol.py` — test suites

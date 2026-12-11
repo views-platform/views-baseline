@@ -89,7 +89,8 @@ Note: `fit()` uses `time_idx <= train_end` (inclusive) for the training filter, 
 - **Depends on:** `numpy` (`np.random.default_rng`, `rng.choice`); `views_baseline.model.frames.input` (`to_feature_frame` — the single pandas boundary, ADR-019); `views_baseline.model.frames.pooling.window_pool` (numpy windowing); `views_baseline.model.frames.output.sample_prediction_grid`; `views_baseline.model.spatial` (via the resolved `ff.index.level`). pandas is not a runtime dependency — confined to `to_feature_frame`, imported only under `TYPE_CHECKING`.
 - **Output construction (ADR-020):** routes through the single seam `to_prediction_frames` in `model/frames/output.py`, which lazy-imports the `views_frames` leaf (`PredictionFrame`, `SpatioTemporalIndex`) inside the function — not at module load. No inline construction; `build_prediction_grid` is deleted.
 - **Predict scaffold (ADR-011):** `predict()` delegates the shared distributional shell (entity→time→target fill, seeded RNG, entity drop/`require_entities`, seam construction) to `frames.output.sample_prediction_grid(..., draw_cell)`, supplying only the per-cell resample as `draw_cell` (`rng.choice(hist_per_entity[cid][t], size=n_samples, replace=True)`). The spatial `level` is resolved once at the input boundary and passed in as `level=ff.index.level` (since PR-2 `sample_prediction_grid`'s signature takes `level`, not `(loa, index_names)`).
-- **Instantiated by:** `BaselineModelCatalog._get_conflictology_model()`.
+- **Instantiated by:** `BaselineModelCatalog.get_model("ConflictologyModel")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months", "n_samples", "seed")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["ConflictologyModel"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 - **Dispatched by:** `BaselineForecastingModelManager._generate_predictions()` — a single type-uniform path since ADR-017; `distributional = True` is a semantic marker, not an `isinstance` dispatch discriminator.
 - **Pool equivalence:** `hist_per_entity` is constructed identically to `MixtureBaseline.local_pool`. This equivalence is verified by `test_conflictology_matches_mixture_lambda_zero`.
 
@@ -155,6 +156,7 @@ File: `tests/test_baseline.py`
 | `test_conflictology_model_resamples_from_history` | Output is `dict[str, PredictionFrame]`, shape is `(n_entities * output_length, n_samples)`, and all sampled values are elements of the entity's local history window. |
 | `test_conflictology_model_respects_sequence_number` | Time identifiers in the PredictionFrame span `[test_start + seq_num, test_start + seq_num + output_length - 1]`. |
 | `test_conflictology_matches_mixture_lambda_zero` | `hist_per_entity` pools are element-wise equal (after sorting) to `MixtureBaseline.local_pool` when built on the same data, confirming pool construction parity. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

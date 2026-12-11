@@ -71,7 +71,8 @@ When `window_months` exceeds the number of training rows available for an entity
 
 - **Depends on:** `views_baseline.model.frames.input` (`to_feature_frame`, `panel` — the single pandas boundary, ADR-019), `views_baseline.model.frames.pooling.window_pool` (numpy windowing), `views_baseline.model.frames.output.build_prediction_frame`, and `views_baseline.model.grid` (`entities_at`, `filter_entities`, `require_entities`, `build_time_grid`). pandas is not a runtime dependency of this model — it is confined to `to_feature_frame` and imported only under `TYPE_CHECKING`.
 - **External dependency:** `views_frames` — `FeatureFrame`/`SpatioTemporalIndex` lazy-imported inside `to_feature_frame`; `PredictionFrame`/`SpatioTemporalIndex` inside the `to_prediction_frames` seam, at call time.
-- **Instantiated by:** `BaselineModelCatalog._get_average_model()`, which reads `config["window_months"]`.
+- **Instantiated by:** `BaselineModelCatalog.get_model("AverageModel")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months",)` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["AverageModel"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 
 ---
 
@@ -127,6 +128,7 @@ File: `tests/test_baseline.py`
 |---|---|
 | `test_average_model_uses_mean_of_last_n_months` | Prediction values equal the independently computed mean of the last `window_months` training rows per entity; full output structure (columns, index names, time range) is verified. |
 | `test_average_model_respects_sequence_number` | Output time range shifts correctly with `sequence_number=2`. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

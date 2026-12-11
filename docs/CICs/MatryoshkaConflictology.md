@@ -187,15 +187,14 @@ other load:
   - `model`.
 - **Depends on:** `frames.input` (`to_feature_frame`, `panel`, `to_level`), `frames.output`
   (`to_prediction_frames`), `grid`, `spatial`, and scipy (sparse matrices, `minimize`).
-- **Instantiated by:** `BaselineModelCatalog._get_matryoshka()`.
+- **Instantiated by:** `BaselineModelCatalog.get_model("MatryoshkaConflictology")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
 - **Fit diagnostics file (#197):** after every fit, `BaselineForecastingModelManager` writes
   `self.knobs` as JSON to `data/generated/fit_diagnostics_<run_type>_model_<timestamp>.json`, the
   only folder a pod run keeps. Every stage refits, so a run that trains and evaluates writes two.
   NaN is written as `null` and means "not in use" (an off doll's memory, `length_scale` without
   `near`). Nothing is rounded. A fit that leaves `knobs` empty raises; an existing file is never
   overwritten.
-- **Genome:** `["n_samples", "seed", "country_column", "backtest_cutoffs", "backtest_horizon",
-  "stability_refits"]`.
+- **Config keys:** `CONFIG_KEYS = ("n_samples", "seed", "country_column", "backtest_cutoffs", "backtest_horizon", "stability_refits", "dolls")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["MatryoshkaConflictology"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 - **Explained** in `notebooks/matryoshka_conflictology.ipynb` (synthetic part runs in seconds; real-data
   part optional), which draws every plot when it is run.
 - **Ported from** the prototype in `reports/matryoshka/prototype/` (branch
@@ -274,6 +273,7 @@ All in `tests/test_matryoshka.py`. The fixture has three cells without a country
 | `test_every_subset_of_dolls_fits_and_predicts`, `test_with_the_country_off_the_country_codes_change_nothing`, `test_with_the_country_on_merging_two_countries_changes_the_fit`, `test_the_dolls_setting_is_checked`, `test_the_catalog_requires_dolls`, `test_predict_refuses_knobs_fitted_with_other_dolls` | The setting end to end: each subset fits and predicts; with the country off the country codes do not matter (and with it on they do); validation; no default. |
 | `test_golden_matryoshka` (`test_golden.py`), `test_matryoshka_predict_needs_its_target_columns` (`test_dual_input.py`) | The exact seeded output with set knobs (C-29), and the C-34 exception. |
 | Shared lists in `test_protocol.py`, `test_catalog.py`, `test_falsification_seed_wiring.py`, `test_reproducibility_gate.py` (incl. `test_matryoshka_genome_is_exact`), `test_baseline.py`, `test_config_conformance.py` | Protocol, catalog forwarding, seed wiring, exact genome, a derived conformance fixture. The shared dual-input and seed-output lists use a 60-month panel without a country column, so those two checks are in `test_matryoshka.py`. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 

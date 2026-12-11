@@ -86,8 +86,8 @@ not draws: E never averages values.
 - **Depends on:** `kde` (`fit_kde_cell`, `draw_kde_cell`, `validate_bandwidth`) and `smoothing`
   (`draw_fallback`, `warn_fallbacks`). It has no copy of C's logic, so if C changes, E changes
   with it. That is intended: E is defined as a mixture *with C*.
-- **Instantiated by:** `BaselineModelCatalog._get_empirical_kde_mixture()`.
-- **Genome:** `["window_months", "n_samples", "seed", "alpha", "bandwidth"]`.
+- **Instantiated by:** `BaselineModelCatalog.get_model("EmpiricalKDEMixtureConflictology")`, which builds every model one way from `model/registry.py`: `targets`, `partition_dict`, `loa` and each key in `CONFIG_KEYS` read from the config (ADR-025).
+- **Config keys:** `CONFIG_KEYS = ("window_months", "n_samples", "seed", "alpha", "bandwidth")` on the class (ADR-025). The gate's `ALGORITHM_GENOMES["EmpiricalKDEMixtureConflictology"]` is derived from it; the keys are pinned in `tests/test_reproducibility_gate.py` (`EXPECTED_GENOMES`).
 
 ---
 
@@ -128,6 +128,7 @@ All in `tests/test_smoothed_climatology.py` unless noted.
 | `test_e_accepts_valid_alpha`, `test_e_rejects_invalid_alpha`, `test_e_rejects_invalid_bandwidth`; catalog alpha tests in `test_catalog.py` | Validation and genome. |
 | `test_e_counts_fallbacks_and_warns_once`, `test_e_fallback_cells_draw_only_window_values` | Fallbacks. |
 | `test_golden_e_with_zeros`, `test_e_reproducible_and_seed_sensitive` | Exact draws and seed wiring. |
+| `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
 ---
 
