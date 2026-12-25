@@ -1,3 +1,5 @@
+import logging
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -393,6 +395,8 @@ _OUTBREAK_SERIES = {
     6: {444: 9.0},                                    # exactly 4 earlier rows, all zero: kept
     7: {443: 13.0},                                   # only 3 earlier rows: not kept
     8: {500: 17.0},                                   # after train_end: not kept
+    9: {460: 3.0, 463: 19.0, 470: 2.0, 474: 23.0},    # 19 and 23: a positive 3 or 4 rows back
+    10: {450: 0.5, 452: 29.0},                        # 0.5 counts as positive; 29 is then out
 }
 
 
@@ -411,18 +415,35 @@ def _mixture(lambda_mix=0.05, n_samples=10, **kw):
                            loa="pgm", **kw)
 
 
-def test_mixture_global_pool_holds_only_outbreak_values():
+def test_mixture_global_pool_holds_only_outbreak_values(caplog):
     """Only positive values after 4 all-zero rows of the same unit, in (unit, time) order.
 
     Entity 1's 701,202 (the Rwanda-1994 shape: huge, but after earlier violence) is out.
     Entity 4's 6.0 follows a positive row; its 11.0 at 486 is in, because the positive row
     481 is 5 rows back, just outside the window. Entity 6's 9.0 has exactly 4 earlier rows;
     entity 7's 13.0 has 3, too few to know the place was quiet. Entity 8's 17.0 is after
-    train_end.
+    train_end. Entity 9 pins the window length: 19.0 has a positive 3 rows back and 23.0 one
+    exactly 4 rows back, inside the window, so both are out, while 3.0 and 2.0 are in. Entity
+    10: a value below 1 is positive, so it is an outbreak and keeps 29.0 out.
     """
-    model = _mixture().fit(make_outbreak_df())
-    np.testing.assert_array_equal(model.global_pool["y1"], [5.0, 11.0, 9.0])
-    assert model.global_pool["y1"].dtype == np.float64
+    with caplog.at_level(logging.WARNING):
+        model = _mixture().fit(make_outbreak_df())
+    np.testing.assert_array_equal(model.global_pool["y1"], [5.0, 11.0, 9.0, 3.0, 2.0, 0.5])
+    assert not any("no outbreak values" in r.getMessage() for r in caplog.records)
+
+
+def test_outbreak_values_returns_float64_for_float32_input():
+    """FeatureFrame values are float32 (C-32); the pool is float64, as `rng.choice` draws it."""
+    from views_baseline.model.models.distributional.mixture import (
+        _outbreak_values,
+        _rows_after_full_window,
+    )
+
+    v = np.array([0, 0, 0, 0, 2.5], dtype=np.float32)
+    rows = _rows_after_full_window(np.zeros(5, dtype=np.int64), 4)
+    out = _outbreak_values(v, rows, 4)
+    np.testing.assert_array_equal(out, [2.5])
+    assert out.dtype == np.float64
 
 
 def test_mixture_quiet_unit_draws_only_outbreak_values():
@@ -431,14 +452,12 @@ def test_mixture_quiet_unit_draws_only_outbreak_values():
     pf = _mixture(lambda_mix=1.0, n_samples=200).fit(df).predict(
         df=df, sequence_number=0, output_length=1)["y1"]
     row = list(pf.identifiers["unit"]).index(3)
-    assert set(pf.values[row].tolist()) == {5.0, 9.0, 11.0}
+    assert set(pf.values[row].tolist()) == {5.0, 11.0, 9.0, 3.0, 2.0, 0.5}
 
 
 def test_mixture_empty_outbreak_pool_warns_and_draws_locally(mixture_df, caplog):
     """mixture_df has no outbreaks (entities 1 and 2 are always positive, entity 3 always
     zero): the fit says so, and every draw comes from the unit's own window."""
-    import logging
-
     with caplog.at_level(logging.WARNING):
         model = _mixture(lambda_mix=1.0, n_samples=50).fit(mixture_df)
     assert model.global_pool["y1"].size == 0
@@ -539,12 +558,14 @@ def test_mixture_predict_lambda_zero_local_only(mixture_df, partition_dict, targ
             break
 
 
-def test_mixture_predict_reproducible(mixture_df, partition_dict, targets):
-    """Same seed produces identical predictions."""
+def test_mixture_predict_reproducible(partition_dict, targets):
+    """Same seed produces identical predictions. On make_outbreak_df the outbreak pool is not
+    empty, so draws mix the local and global pools."""
+    mixture_df = make_outbreak_df()
     kwargs = dict(
         targets=targets,
         window_months=4,
-        lambda_mix=0.05,
+        lambda_mix=0.3,
         n_samples=50,
         partition_dict=partition_dict,
         loa="pgm",
