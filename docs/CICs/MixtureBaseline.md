@@ -9,7 +9,7 @@
 
 ## Purpose
 
-`MixtureBaseline` is a distributional baseline that addresses the zero-probability trap in conflict forecasting. For entities with locally zero or near-zero historical values, a pure local resampler such as `ConflictologyModel` can never predict conflict onset. `MixtureBaseline` mixes local (per-entity) history with a global pool of all positive training values using a Bernoulli mixing coefficient `lambda_mix`. With probability `lambda_mix`, each of the `n_samples` draws comes from the global positive pool; with probability `1 - lambda_mix`, it comes from the entity's local history.
+`MixtureBaseline` is a distributional baseline that addresses the zero-probability trap in conflict forecasting. For entities with locally zero or near-zero historical values, a pure local resampler such as `ConflictologyModel` can never predict conflict onset. `MixtureBaseline` mixes local (per-entity) history with a global pool of outbreak values using a Bernoulli mixing coefficient `lambda_mix`. Outbreak values are the positive training values whose own entity had no positive value in the previous `window_months` rows (ADR-026). With probability `lambda_mix`, each of the `n_samples` draws comes from the outbreak pool; with probability `1 - lambda_mix`, it comes from the entity's local history.
 
 The class attribute `distributional = True` routes the output through the distributional code path in `BaselineForecastingModelManager`.
 
@@ -29,12 +29,13 @@ The class attribute `distributional = True` routes the output through the distri
 **`fit(df)`**:
 - Normalizes the input via `to_feature_frame(df, loa, targets)` (the ADR-019 pandas boundary; `pd.DataFrame` or `FeatureFrame`), records `time_idx`/`entity_idx` from `ff.index.level.index_names`, and reads the `(time, unit, values)` numpy panel via `panel(ff, targets)` — no pandas.
 - Builds `self.local_pool`: `dict[entity_id, dict[target, np.ndarray]]` — for each entity, the last `window_months` training values per target, via the shared `window_pool_arrays(time, unit, values, ...)` (a stable `(entity, time)` `np.lexsort`, identical to `ConflictologyModel`). Also stores `self.entity_ids` (entities present at `train_end`).
-- Builds `self.global_pool`: `dict[target, np.ndarray]` — for each target, all strictly-positive (`> 0`) values across the whole training panel (`time <= train_end`), in `(entity, time)`-sorted numpy order (matching the pre-PR-2 sorted `train_df[t].values` order so the global `rng.choice` draws stay byte-identical, ADR-011). `train_end` (`= test_start - 1`) is the last included timestep.
+- Builds `self.global_pool`: `dict[target, np.ndarray]` (float64) — for each target, the outbreak values of the training panel (`time <= train_end`): rows whose value is `> 0`, whose entity has at least `window_months` earlier rows, and none of whose previous `window_months` rows is `> 0` (ADR-026). The window is counted in rows, as the local window is. Values keep `(entity, time)`-sorted order, so draws are reproducible for a given seed (ADR-011). `train_end` (`= test_start - 1`) is the last included timestep.
+- Logs a warning if a target has no outbreak values (e.g. a panel shorter than `window_months` + 1 rows per entity, or no positive value after a quiet window).
 - Returns `self`.
 
 **`_sample(cid, target, rng)`**:
 - Draws `n_samples` values by mixing local and global pools.
-- If `global_pool[target]` is empty (all training values are zero or non-positive), falls back to local-only sampling with no error or warning.
+- If `global_pool[target]` is empty (no outbreak values; the fit has already warned), falls back to local-only sampling.
 - Uses `rng.random(n_samples) < lambda_mix` to determine which samples come from the global pool (vectorised Bernoulli draw).
 
 **`predict(df, sequence_number, output_length)`**:
@@ -79,7 +80,7 @@ The class attribute `distributional = True` routes the output through the distri
 | `partition_dict` missing `"test"` | `KeyError` (crash) | No validation. |
 | `lambda_mix` outside `[0, 1]` | Undefined behaviour | Values `< 0` mean all draws come from the local pool in practice; values `> 1` mean all draws come from global. |
 | `window_months <= 0` | `ValueError` at **fit** (crash) | `window_pool_arrays` fails loud with `"window_months must be >= 1, got ..."`. Previously the empty local pool surfaced only later as a `rng.choice` `ValueError` at predict — now caught deliberately (ADR-019). |
-| `global_pool` empty for a target | Silent fallback | `_sample()` uses local-only path. No warning. |
+| `global_pool` empty for a target | Warning at fit, then local-only draws | `fit()` logs that the target has no outbreak values; `_sample()` uses the local-only path. |
 | Entities absent from `local_pool` at predict time | `WARNING` log | Dropped from output. |
 | No entities with pools | `ValueError` (crash) | `require_entities` raises a descriptive error. Fail-loud — consistent with all baseline models; an empty result would otherwise surface as a `StopIteration` deep in pipeline-core's evaluation path. |
 | `views_frames` not installed | `ImportError` at predict time | Lazy import in the `to_prediction_frames` seam defers this error. |
@@ -129,11 +130,11 @@ for i in range(r["y1"].y_pred.shape[0]):
     local_vals = set(model_local.local_pool[uid]["y1"].tolist())
     assert set(r["y1"].y_pred[i].tolist()).issubset(local_vals)
 
-# Lambda=1: global only — all samples from positive pool
+# Lambda=1: global only — all samples from the outbreak pool
 model_global = MixtureBaseline(..., lambda_mix=1.0, ...)
 model_global.fit(df)
 r = model_global.predict(df=df, sequence_number=0, output_length=1)
-# Entity 3 (all-zero local pool) now receives positive samples from the global pool
+# Entity 3 (all-zero local pool) now draws only outbreak values (if the pool is non-empty)
 ```
 
 Reproducibility:
@@ -182,13 +183,14 @@ File: `tests/test_baseline.py`
 | Test | What it verifies |
 |---|---|
 | `test_mixture_fit_extracts_local_pool` | Local pool contains exactly the last `window_months` training values per entity. Entity with all-zero values has an all-zero local pool. |
-| `test_mixture_fit_extracts_global_pool` | Global pool contains only positive values; entity with all-zero values contributes nothing; pool size equals expected count. |
-| `test_mixture_fit_global_pool_causal` | Maximum value in global pool is causally bounded: no values from `test_start` or later. |
+| `test_mixture_global_pool_holds_only_outbreak_values` | The pool is exactly the outbreak values, in (entity, time) order: a huge value after earlier violence is out; a value after exactly `window_months` zero rows is in, after fewer it is out; a positive row just outside the window does not block; values after `train_end` are out; a positive 3 or exactly `window_months` rows back keeps a value out (pins the window length); a value below 1 counts as positive; no warning when the pool is non-empty. |
+| `test_outbreak_values_returns_float64_for_float32_input` | The pool is float64 even when the panel values are float32. |
+| `test_mixture_empty_outbreak_pool_warns_and_draws_locally` | No outbreak values: `fit()` logs a warning naming the target, and every draw comes from the entity's own window. |
 | `test_mixture_fit_returns_self` | `fit()` returns the model instance. |
 | `test_mixture_predict_shape` | Output is `dict[str, PredictionFrame]` with correct keys and shape `(n_entities * output_length, n_samples)`. |
 | `test_mixture_predict_respects_sequence_number` | Time identifiers span the correct window relative to `sequence_number`. |
 | `test_mixture_predict_lambda_zero_local_only` | All samples for each entity are subsets of that entity's local pool. Entity 3 (all-zero) produces only zero samples. |
-| `test_mixture_predict_lambda_one_global_only` | Entity 3 (all-zero local pool) produces only positive samples when `lambda_mix=1.0`. |
+| `test_mixture_quiet_unit_draws_only_outbreak_values` | At `lambda_mix=1.0` the all-zero entity draws exactly the set of outbreak values. |
 | `test_mixture_predict_reproducible` | Identical kwargs and seed produce bit-identical `y_pred` arrays across two independent model instances. |
 | `test_model_config_keys.py`, `test_registry.py` | `CONFIG_KEYS` is declared on the class and equals the constructor's parameters; the catalog builds this class from the registry with each key's value (ADR-025). |
 
@@ -207,6 +209,6 @@ File: `tests/test_baseline.py`
 - No validation that `lambda_mix` is in `[0, 1]`. Values outside this range silently produce out-of-spec but numerically valid (if semantically wrong) results.
 - `window_months <= 0` now fails loud with a descriptive `ValueError` at **fit** (via `window_pool_arrays`), no longer a deferred numpy error at predict.
 - Global pool causal bound is `time <= train_end` (`= time < test_start`), the **same** bound the local pool uses — so `train_end` (the last training timestep) contributes to both pools. There is no local/global asymmetry.
-- `FeatureFrame` storage is `float32` by design (C-32), so both the local pool (resampled window values) and the global pool (positive training values) are `float32`-rounded relative to raw `float64`. The entity order, per-entity tail order, global-pool `(entity, time)` order, and RNG-advance order are preserved exactly (the byte-identity contract, ADR-011), and a DataFrame and the `FeatureFrame` built from it produce identical output. Reproducibility across two model instances built on the same input therefore still holds bit-for-bit. This also preserves the byte-identical `local_pool` equivalence with `ConflictologyModel.hist_per_entity`.
-- `_sample()` does not emit a warning when falling back to local-only due to an empty global pool. The fallback is silent.
+- `FeatureFrame` storage is `float32` by design (C-32), so both the local pool (resampled window values) and the global pool (outbreak values) are `float32`-rounded relative to raw `float64`. The entity order, per-entity tail order, global-pool `(entity, time)` order, and RNG-advance order are preserved exactly (the byte-identity contract, ADR-011), and a DataFrame and the `FeatureFrame` built from it produce identical output. Reproducibility across two model instances built on the same input therefore still holds bit-for-bit. This also preserves the byte-identical `local_pool` equivalence with `ConflictologyModel.hist_per_entity`.
+- An empty outbreak pool is reported once per target at `fit()` (a log warning); `_sample()` itself does not warn.
 - `PredictionFrame`/`SpatioTemporalIndex` are imported lazily inside the `to_prediction_frames` seam at predict time, deferring import errors to prediction rather than construction time.
