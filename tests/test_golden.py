@@ -50,11 +50,25 @@ def test_golden_conflictology():
     np.testing.assert_array_equal(out, [[1.0, 4.0, 1.0, 7.0], [5.0, 5.0, 8.0, 2.0]])
 
 
+def _golden_outbreak_df():
+    """Two units, months 481-492. With window_months=3 the outbreak pool is [4, 7, 9, 6]:
+    unit 1's 4 and 7 and unit 2's 9 and 6 each follow three zero months; unit 1's 1 does not.
+    _golden_df has no zeros, so it would leave MixtureBaseline's pool empty (ADR-026)."""
+    y = {1: [0, 0, 0, 4, 0, 0, 0, 7, 1, 0, 0, 0], 2: [2, 5, 0, 0, 0, 9, 3, 0, 0, 0, 6, 0]}
+    idx = pd.MultiIndex.from_product([range(481, 493), [1, 2]], names=["month_id", "priogrid_id"])
+    vals = [float(y[u][t - 481]) for t, u in idx]
+    return pd.DataFrame({"y1": vals}, index=idx)
+
+
 def test_golden_mixture():
-    out = _run(MixtureBaseline(
-        targets=["y1"], window_months=6, lambda_mix=0.3, n_samples=4,
-        partition_dict=_PARTITION, loa="pgm", seed=42))
-    np.testing.assert_array_equal(out, [[4.0, 1.0, 1.0, 7.0], [5.0, 2.0, 8.0, 5.0]])
+    df = _golden_outbreak_df()
+    model = MixtureBaseline(
+        targets=["y1"], window_months=3, lambda_mix=0.3, n_samples=8,
+        partition_dict=_PARTITION, loa="pgm", seed=42).fit(df)
+    np.testing.assert_array_equal(model.global_pool["y1"], [4.0, 7.0, 9.0, 6.0])
+    out = model.predict(df=df, sequence_number=0, output_length=1)["y1"].values
+    np.testing.assert_array_equal(out, [[0.0, 0.0, 0.0, 0.0, 9.0, 0.0, 0.0, 0.0],
+                                        [0.0, 6.0, 0.0, 4.0, 0.0, 6.0, 6.0, 0.0]])
 
 
 def test_golden_parametric_nb():

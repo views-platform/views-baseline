@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -13,6 +14,29 @@ from views_baseline.model.grid import train_test_boundary
 if TYPE_CHECKING:
     import pandas as pd
     from views_frames import FeatureFrame
+
+logger = logging.getLogger(__name__)
+
+
+def _outbreak_values(s_unit: np.ndarray, v: np.ndarray, window_months: int) -> np.ndarray:
+    """The positive values of ``v`` that follow ``window_months`` all-zero rows of the same unit.
+
+    ``s_unit`` and ``v`` are the training panel sorted by (unit, time), as
+    ``sort_train_panel`` returns them. A row qualifies when its value is positive, its unit has
+    at least ``window_months`` earlier rows, and none of those ``window_months`` rows is
+    positive. The window is counted in rows, as the local window is (``tail_pools``). Rows
+    keep their (unit, time) order. Returns float64.
+    """
+    positive = (v > 0).astype(np.int64)
+    # positives_before[i] = number of positive rows before row i (over the whole sorted array).
+    positives_before = np.concatenate(([0], np.cumsum(positive)))
+    rows = np.arange(v.size)
+    unit_start = np.searchsorted(s_unit, s_unit, side="left")
+    has_full_window = rows - unit_start >= window_months
+    window_start = np.maximum(rows - window_months, 0)
+    quiet_window = positives_before[rows] - positives_before[window_start] == 0
+    keep = (positive == 1) & has_full_window & quiet_window
+    return v[keep].astype(np.float64)
 
 
 class MixtureBaseline:
@@ -33,8 +57,14 @@ class MixtureBaseline:
         seed: int = DEFAULT_SEED,
     ):
         """
-        Mixture empirical baseline that combines local history with a global
-        positive pool to avoid the zero-probability trap.
+        Mixture empirical baseline that combines local history with a global pool of
+        outbreak values, to avoid the zero-probability trap.
+
+        Each draw comes, with probability ``lambda_mix``, from the global pool; otherwise from
+        the unit's last ``window_months`` values. The global pool holds the outbreak values of
+        the training panel: positive values whose own unit had no positive value in the
+        previous ``window_months`` rows (ADR-026). It answers "how large is violence when it
+        starts in a quiet place", so a quiet unit cannot draw the largest month of a long war.
         """
         self.targets = targets
         self.window_months = window_months
@@ -61,10 +91,9 @@ class MixtureBaseline:
         self.local_pool = tail_pools(
             self.entity_ids, s_unit, s_vals, self.targets, self.window_months
         )
-        # Global pool: all positive values per target across the WHOLE train panel, in the same
-        # (entity, time)-sorted order — matching the pre-PR-2 sorted `train_df[t].values` so the
-        # global `rng.choice` draws stay byte-identical (ADR-011). Because it consumes non-tail
-        # rows, it fails loud on any NaN here too (C-33; tail_pools only guards the tail).
+        # Global pool: the outbreak values (ADR-026) — see `_outbreak_values`. It reads the whole
+        # train panel, not only the tail, so it fails loud on any NaN here too (C-33; tail_pools
+        # only guards the tail).
         self.global_pool = {}
         for t in self.targets:
             v = s_vals[t]
@@ -73,7 +102,13 @@ class MixtureBaseline:
                     f"MixtureBaseline: NaN target value in the training panel for target "
                     f"{t!r}; the global pool requires complete target data."
                 )
-            self.global_pool[t] = v[v > 0].astype(np.float64)
+            self.global_pool[t] = _outbreak_values(s_unit, v, self.window_months)
+            if self.global_pool[t].size == 0:
+                logger.warning(
+                    "MixtureBaseline: no outbreak values for target %r (no positive value "
+                    "follows %d all-zero rows of the same unit in the training panel); its "
+                    "draws come from the local window only.", t, self.window_months,
+                )
 
         return self
 
