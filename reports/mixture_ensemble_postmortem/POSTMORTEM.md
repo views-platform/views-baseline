@@ -1,7 +1,6 @@
 # Post-mortem: why countries with no conflict history get large forecasts (2026-12-01)
 
-**Status:** known behaviour, documented. Nothing is fixed. The options at the end are
-decisions for Simon.
+**Status:** Cause 1 fixed from views-baseline 1.10.0. Since 2026-12-25 the global pool holds only outbreak values (ADR-026, #227, decided in views-models#838). Cause 2, the shared seed, is a views-models config question and is not decided.
 
 ## What was seen
 
@@ -102,7 +101,7 @@ and each member's seed is set in its views-models config.
 - **Whether the random number generator stays in step across local pools of different
   lengths in every case.** The 4,286 identical rows show that it does in this run.
 
-## Options (Simon's decisions; nothing is decided)
+## Options (as written on 2026-12-01; option 2 was chosen on 2026-12-25, as ADR-026)
 
 1. **A different seed for each member** (a views-models config change). This makes the
    members independent. It changes the forecasts.

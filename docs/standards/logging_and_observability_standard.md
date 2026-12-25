@@ -182,7 +182,7 @@ baseline. Any such change requires a PR discussion referencing ADR-008.
 
 ## Test Coverage of Logging
 
-**No tests currently assert that WARNING messages are emitted.**
+**Few tests assert that WARNING messages are emitted:** only the `EmpiricalKDEMixtureConflictology` fallback warning (`tests/test_smoothed_climatology.py`) and `MixtureBaseline`'s empty-outbreak-pool warning (`tests/test_baseline.py`).
 
 The entity-drop warning code paths are exercised only incidentally through tests that happen
 to trigger entity drops. The warnings can be removed or miscoded without CI detecting the

@@ -1,3 +1,5 @@
+import logging
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -384,46 +386,85 @@ def test_mixture_fit_extracts_local_pool(mixture_df, partition_dict, targets):
     np.testing.assert_array_equal(model.local_pool[3]["y1"], [0.0, 0.0, 0.0, 0.0])
 
 
-def test_mixture_fit_extracts_global_pool(mixture_df, partition_dict, targets):
-    model = MixtureBaseline(
-        targets=targets,
-        window_months=4,
-        lambda_mix=0.05,
-        n_samples=10,
-        partition_dict=partition_dict,
-        loa="pgm",
+# Outbreak pool (ADR-026, #227). Months 440-539; test starts at 493, so train_end = 492.
+# window_months = 4 below. Each entity's y1 series is zero except at the months listed.
+_OUTBREAK_SERIES = {
+    1: {t: float(t - 439) for t in range(440, 540)} | {470: 701202.0},  # always active
+    3: {},                                            # always quiet
+    4: {480: 5.0, 481: 6.0, 486: 11.0},               # 480 and 486 follow 4 quiet rows
+    6: {444: 9.0},                                    # exactly 4 earlier rows, all zero: kept
+    7: {443: 13.0},                                   # only 3 earlier rows: not kept
+    8: {500: 17.0},                                   # after train_end: not kept
+    9: {460: 3.0, 463: 19.0, 470: 2.0, 474: 23.0},    # 19 and 23: a positive 3 or 4 rows back
+    10: {450: 0.5, 452: 29.0},                        # 0.5 counts as positive; 29 is then out
+}
+
+
+def make_outbreak_df():
+    rows = [
+        {"month_id": t, "priogrid_id": e, "y1": series.get(t, 0.0), "y2": series.get(t, 0.0)}
+        for e, series in _OUTBREAK_SERIES.items()
+        for t in range(440, 540)
+    ]
+    return pd.DataFrame(rows).set_index(["month_id", "priogrid_id"]).sort_index()
+
+
+def _mixture(lambda_mix=0.05, n_samples=10, **kw):
+    return MixtureBaseline(targets=["y1", "y2"], window_months=4, lambda_mix=lambda_mix,
+                           n_samples=n_samples, partition_dict={"test": (493, 540)},
+                           loa="pgm", **kw)
+
+
+def test_mixture_global_pool_holds_only_outbreak_values(caplog):
+    """Only positive values after 4 all-zero rows of the same unit, in (unit, time) order.
+
+    Entity 1's 701,202 (the Rwanda-1994 shape: huge, but after earlier violence) is out.
+    Entity 4's 6.0 follows a positive row; its 11.0 at 486 is in, because the positive row
+    481 is 5 rows back, just outside the window. Entity 6's 9.0 has exactly 4 earlier rows;
+    entity 7's 13.0 has 3, too few to know the place was quiet. Entity 8's 17.0 is after
+    train_end. Entity 9 pins the window length: 19.0 has a positive 3 rows back and 23.0 one
+    exactly 4 rows back, inside the window, so both are out, while 3.0 and 2.0 are in. Entity
+    10: a value below 1 is positive, so it is an outbreak and keeps 29.0 out.
+    """
+    with caplog.at_level(logging.WARNING):
+        model = _mixture().fit(make_outbreak_df())
+    np.testing.assert_array_equal(model.global_pool["y1"], [5.0, 11.0, 9.0, 3.0, 2.0, 0.5])
+    assert not any("no outbreak values" in r.getMessage() for r in caplog.records)
+
+
+def test_outbreak_values_returns_float64_for_float32_input():
+    """FeatureFrame values are float32 (C-32); the pool is float64, as `rng.choice` draws it."""
+    from views_baseline.model.models.distributional.mixture import (
+        _outbreak_values,
+        _rows_after_full_window,
     )
-    model.fit(mixture_df)
 
-    # Global pool should contain only positive values
-    assert "y1" in model.global_pool
-    assert len(model.global_pool["y1"]) > 0
-    assert all(v > 0 for v in model.global_pool["y1"])
-
-    # Entity 3 is all-zero, so it contributes nothing to global pool
-    # Entities 1 and 2 contribute all their training values (all positive)
-    test_start = partition_dict["test"][0]
-    n_train = test_start - 440
-    # Entity 1: all positive, Entity 2: all positive → 2 * n_train values
-    assert len(model.global_pool["y1"]) == 2 * n_train
+    v = np.array([0, 0, 0, 0, 2.5], dtype=np.float32)
+    rows = _rows_after_full_window(np.zeros(5, dtype=np.int64), 4)
+    out = _outbreak_values(v, rows, 4)
+    np.testing.assert_array_equal(out, [2.5])
+    assert out.dtype == np.float64
 
 
-def test_mixture_fit_global_pool_causal(mixture_df, partition_dict, targets):
-    model = MixtureBaseline(
-        targets=targets,
-        window_months=4,
-        lambda_mix=0.05,
-        n_samples=10,
-        partition_dict=partition_dict,
-        loa="pgm",
-    )
-    model.fit(mixture_df)
+def test_mixture_quiet_unit_draws_only_outbreak_values():
+    """At lambda_mix=1 the always-quiet entity draws only from the outbreak pool."""
+    df = make_outbreak_df()
+    pf = _mixture(lambda_mix=1.0, n_samples=200).fit(df).predict(
+        df=df, sequence_number=0, output_length=1)["y1"]
+    row = list(pf.identifiers["unit"]).index(3)
+    assert set(pf.values[row].tolist()) == {5.0, 11.0, 9.0, 3.0, 2.0, 0.5}
 
-    test_start = partition_dict["test"][0]
-    # Max value in global pool for y1 should correspond to train_end
-    # Entity 1 has y1 = t - 439, so max should be (test_start - 1) - 439
-    max_expected = float(test_start - 1 - 439)
-    assert max(model.global_pool["y1"]) <= max_expected
+
+def test_mixture_empty_outbreak_pool_warns_and_draws_locally(mixture_df, caplog):
+    """mixture_df has no outbreaks (entities 1 and 2 are always positive, entity 3 always
+    zero): the fit says so, and every draw comes from the unit's own window."""
+    with caplog.at_level(logging.WARNING):
+        model = _mixture(lambda_mix=1.0, n_samples=50).fit(mixture_df)
+    assert model.global_pool["y1"].size == 0
+    assert any("no outbreak values for target 'y1'" in r.getMessage() for r in caplog.records)
+    pf = model.predict(df=mixture_df, sequence_number=0, output_length=1)["y1"]
+    for i, uid in enumerate(pf.identifiers["unit"]):
+        assert set(pf.values[i].tolist()) <= set(model.local_pool[uid]["y1"].tolist())
 
 
 def test_mixture_fit_returns_self(mixture_df, partition_dict, targets):
@@ -517,33 +558,14 @@ def test_mixture_predict_lambda_zero_local_only(mixture_df, partition_dict, targ
             break
 
 
-def test_mixture_predict_lambda_one_global_only(mixture_df, partition_dict, targets):
-    """With lambda_mix=1.0, all-zero entity gets only positive samples."""
-    model = MixtureBaseline(
-        targets=targets,
-        window_months=4,
-        lambda_mix=1.0,
-        n_samples=100,
-        partition_dict=partition_dict,
-        loa="pgm",
-    )
-    model.fit(mixture_df)
-    result = model.predict(df=mixture_df, sequence_number=0, output_length=1)
-
-    # Entity 3 (all-zero local pool) should have all positive samples from global pool
-    pf = result["y1"]
-    for i in range(pf.values.shape[0]):
-        if pf.identifiers["unit"][i] == 3:
-            assert all(v > 0 for v in pf.values[i])
-            break
-
-
-def test_mixture_predict_reproducible(mixture_df, partition_dict, targets):
-    """Same seed produces identical predictions."""
+def test_mixture_predict_reproducible(partition_dict, targets):
+    """Same seed produces identical predictions. On make_outbreak_df the outbreak pool is not
+    empty, so draws mix the local and global pools."""
+    mixture_df = make_outbreak_df()
     kwargs = dict(
         targets=targets,
         window_months=4,
-        lambda_mix=0.05,
+        lambda_mix=0.3,
         n_samples=50,
         partition_dict=partition_dict,
         loa="pgm",

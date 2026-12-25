@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -13,6 +14,42 @@ from views_baseline.model.grid import train_test_boundary
 if TYPE_CHECKING:
     import pandas as pd
     from views_frames import FeatureFrame
+
+logger = logging.getLogger(__name__)
+
+
+def _rows_after_full_window(s_unit: np.ndarray, window_months: int) -> np.ndarray:
+    """Indices of the rows whose unit has at least ``window_months`` earlier rows.
+
+    ``s_unit`` is sorted by (unit, time), as ``sort_train_panel`` returns it. The same for
+    every target, so ``fit`` computes it once.
+    """
+    rows = np.arange(s_unit.size)
+    is_first = np.ones(s_unit.size, dtype=bool)
+    is_first[1:] = s_unit[1:] != s_unit[:-1]
+    unit_start = np.maximum.accumulate(np.where(is_first, rows, 0))
+    return np.flatnonzero(rows - unit_start >= window_months)
+
+
+def _outbreak_values(
+    v: np.ndarray, rows_after_window: np.ndarray, window_months: int
+) -> np.ndarray:
+    """The positive values of ``v`` that follow ``window_months`` all-zero rows of the same unit.
+
+    ``v`` is one target of the training panel sorted by (unit, time); ``rows_after_window``
+    comes from ``_rows_after_full_window``. A row qualifies when its value is positive, its unit
+    has at least ``window_months`` earlier rows, and none of those ``window_months`` rows is
+    positive. The window is counted in rows, as the local window is (``tail_pools``). Rows
+    keep their (unit, time) order. Returns float64.
+    """
+    positive = v > 0
+    # positives_before[i] = number of positive rows before row i. A qualifying row's window
+    # starts inside its own unit, so the difference never counts another unit's rows.
+    positives_before = np.zeros(v.size + 1, dtype=np.int64)
+    np.cumsum(positive, out=positives_before[1:])
+    r = rows_after_window
+    quiet = positives_before[r] == positives_before[r - window_months]
+    return v[r[positive[r] & quiet]].astype(np.float64)
 
 
 class MixtureBaseline:
@@ -33,8 +70,14 @@ class MixtureBaseline:
         seed: int = DEFAULT_SEED,
     ):
         """
-        Mixture empirical baseline that combines local history with a global
-        positive pool to avoid the zero-probability trap.
+        Mixture empirical baseline that combines local history with a global pool of
+        outbreak values, to avoid the zero-probability trap.
+
+        Each draw comes, with probability ``lambda_mix``, from the global pool; otherwise from
+        the unit's last ``window_months`` values. The global pool holds the outbreak values of
+        the training panel: positive values whose own unit had no positive value in the
+        previous ``window_months`` rows (ADR-026). It answers "how large is violence when it
+        starts in a quiet place", so a quiet unit cannot draw the largest month of a long war.
         """
         self.targets = targets
         self.window_months = window_months
@@ -61,11 +104,11 @@ class MixtureBaseline:
         self.local_pool = tail_pools(
             self.entity_ids, s_unit, s_vals, self.targets, self.window_months
         )
-        # Global pool: all positive values per target across the WHOLE train panel, in the same
-        # (entity, time)-sorted order — matching the pre-PR-2 sorted `train_df[t].values` so the
-        # global `rng.choice` draws stay byte-identical (ADR-011). Because it consumes non-tail
-        # rows, it fails loud on any NaN here too (C-33; tail_pools only guards the tail).
+        # Global pool: the outbreak values (ADR-026) — see `_outbreak_values`. It reads the whole
+        # train panel, not only the tail, so it fails loud on any NaN here too (C-33; tail_pools
+        # only guards the tail).
         self.global_pool = {}
+        rows_after_window = _rows_after_full_window(s_unit, self.window_months)
         for t in self.targets:
             v = s_vals[t]
             if np.isnan(v).any():
@@ -73,7 +116,13 @@ class MixtureBaseline:
                     f"MixtureBaseline: NaN target value in the training panel for target "
                     f"{t!r}; the global pool requires complete target data."
                 )
-            self.global_pool[t] = v[v > 0].astype(np.float64)
+            self.global_pool[t] = _outbreak_values(v, rows_after_window, self.window_months)
+            if self.global_pool[t].size == 0:
+                logger.warning(
+                    "MixtureBaseline: no outbreak values for target %r (no positive value "
+                    "follows %d all-zero rows of the same unit in the training panel); its "
+                    "draws come from the local window only.", t, self.window_months,
+                )
 
         return self
 
@@ -83,7 +132,7 @@ class MixtureBaseline:
         gpool = self.global_pool[target]
 
         if len(gpool) == 0:
-            # No positive values in training data — local only
+            # No outbreak values (fit() has warned) — local only
             return rng.choice(local, size=self.n_samples)
 
         use_global = rng.random(self.n_samples) < self.lambda_mix

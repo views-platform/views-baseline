@@ -6,8 +6,8 @@
 | Owner             | Project maintainers                  |
 | Last Updated      | 2026-12-11                           |
 | Total Concerns    | 55                                   |
-| Open Concerns     | 14                                   |
-| Resolved Concerns | 41 (incl. 2 withdrawn — C-27, C-22)   |
+| Open Concerns     | 13                                   |
+| Resolved Concerns | 42 (incl. 2 withdrawn — C-27, C-22)   |
 | Last Review       | 2026-12-07 (`review-rr` strategic)    |
 
 ---
@@ -215,22 +215,6 @@ The honest interim is a documented asymmetry rather than a silent one: `tests/te
 
 ---
 
-### C-49: CI runs and passes but is not a required status check — green is advisory, not blocking
-
-| Field | Value |
-|-------|-------|
-| ID | C-49 |
-| Tier | 3 |
-| Source | expert-review (2026-09-09, #94 review finding 6) |
-| Trigger | When a contributor merges a PR whose `check (3.11)` job is red — GitHub will not stop them, because neither branch declares required status checks. Also fires if someone enables required checks using a job name from a pre-2026-09-09 run (`check (3.12)`/`check (3.13)`), which no longer exist and would block every PR forever |
-| Location | GitHub branch protection for `main` and `development` (both return `required_status_checks: null`); `.github/workflows/run_tests.yml` |
-
-Epic #85's premise is that "nothing was gating merges" is a root cause of the five-week #84 outage. #90 fixed the *running* half — the suite now resolves and passes in CI for the first time since 2026-08-02 — but not the *gating* half: a red run still does not block a merge on either protected branch. `development` requires no review either, so a broken PR can land unimpeded.
-
-This is a repository-settings change, not a code change, which is why it is registered rather than done: it is the maintainer's call, and it should be made now that the job is reliably green rather than while it was red. **Discharge:** add `check (3.11)`, `lint` and `build` as required status checks on `development` and `main`. Note the job-name hazard above when doing so. See also C-38/C-47 (why the job could not run), C-44.
-
----
-
 ### C-50: the catalog reimplements pipeline-core's target vocabulary instead of consuming `combined_targets()`
 
 | Field | Value |
@@ -395,6 +379,24 @@ The gate, the catalog and the registry share one dict whose values are lists, so
 ---
 
 ## Resolved Concerns
+
+### C-49: CI runs and passes but is not a required status check — green is advisory, not blocking — RESOLVED
+
+| Field | Value |
+|-------|-------|
+| ID | C-49 |
+| Resolved | 2026-12-11 |
+| Resolution | `check (3.11)`, `lint` and `build` are required status checks on both `main` and `development` (set by the maintainer 2026-12-11, `strict: false`), so a red run now blocks a merge. These are the job names the current workflows report; the stale `check (3.12)`/`check (3.13)` names named in the trigger were not used. Admin merges to `main` still go through the `enforce_admins` toggle, which also bypasses these checks for that one merge. |
+| Tier | 3 |
+| Source | expert-review (2026-09-09, #94 review finding 6) |
+| Trigger | When a contributor merges a PR whose `check (3.11)` job is red — GitHub will not stop them, because neither branch declares required status checks. Also fires if someone enables required checks using a job name from a pre-2026-09-09 run (`check (3.12)`/`check (3.13)`), which no longer exist and would block every PR forever |
+| Location | GitHub branch protection for `main` and `development` (both return `required_status_checks: null`); `.github/workflows/run_tests.yml` |
+
+Epic #85's premise is that "nothing was gating merges" is a root cause of the five-week #84 outage. #90 fixed the *running* half — the suite now resolves and passes in CI for the first time since 2026-08-02 — but not the *gating* half: a red run still does not block a merge on either protected branch. `development` requires no review either, so a broken PR can land unimpeded.
+
+This is a repository-settings change, not a code change, which is why it is registered rather than done: it is the maintainer's call, and it should be made now that the job is reliably green rather than while it was red. **Discharge:** add `check (3.11)`, `lint` and `build` as required status checks on `development` and `main`. Note the job-name hazard above when doing so. See also C-38/C-47 (why the job could not run), C-44.
+
+---
 
 ### C-22: Baseline PredictionFrames carry no provenance metadata — RESOLVED
 

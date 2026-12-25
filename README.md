@@ -84,9 +84,9 @@ ConflictologyModel(targets, window_months, partition_dict, loa, n_samples, seed=
 Combines two empirical sources to avoid the **zero-probability trap** (a unit whose recent history is entirely zero being structurally unable to predict a nonzero outcome):
 
 - **Local pool** — the unit's last `window_months` observed values (as in `ConflictologyModel`).
-- **Global pool** — **all strictly-positive** observed values, pooled across **every unit** and the **entire training span**.
+- **Global pool** — the **outbreak values** of the training span, pooled across every unit: positive values whose own unit had no positive value in the previous `window_months` rows (ADR-026). It answers "how large is violence when it starts in a quiet place". Until 1.9.0 it held every positive value, so a quiet unit could draw the largest month of a long war.
 
-Each of the `n_samples` draws is taken from the **global** pool with probability `lambda_mix`, otherwise from the **local** pool (probability `1 − lambda_mix`). At `lambda_mix = 0` it reduces to a local-only empirical baseline (same source as `ConflictologyModel`); larger `lambda_mix` injects more cross-unit, full-history positive mass.
+Each of the `n_samples` draws is taken from the **global** pool with probability `lambda_mix`, otherwise from the **local** pool (probability `1 − lambda_mix`). At `lambda_mix = 0` it reduces to a local-only empirical baseline (same source as `ConflictologyModel`); larger `lambda_mix` gives more draws the size of a past outbreak.
 
 ```python
 MixtureBaseline(targets, window_months, lambda_mix, n_samples, partition_dict, loa, seed=42)
